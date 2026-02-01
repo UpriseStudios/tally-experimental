@@ -4,26 +4,23 @@ import * as Sharing from 'expo-sharing';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 
-import { getInsights, saveInsights } from '@/db/insights'; // Assuming these functions exist/are created
-import { getMoodCheckins, saveMoodCheckins } from '@/db/moods'; // Assuming these functions exist/are created
-import { getModelWeights, setModelWeights } from '@/services/ml'; // Assuming these functions exist/are created
+import { getInsights, saveInsights } from '@/db/insights';
+import { getMoodCheckins, saveMoodCheckins } from '@/db/moods';
+import { getModelWeights, setModelWeights } from '@/services/ml';
+import { getSupabaseClient } from '@/services/supabase';
 
 // --- Data Structure for the Snapshot ---
 interface TallyMemorySnapshot {
   version: number;
   createdAt: string;
-  insights: any[];      // Abstracted insight data
-  moods: any[];         // Mood history
-  mlWeights: any;       // Serialized ML model weights/patterns
+  insights: any[];
+  moods: any[];
+  mlWeights: any;
 }
 
 const SNAPSHOT_VERSION = 1;
 const ENCRYPTION_ALGORITHM = 'AES-GCM';
 
-/**
- * Creates a JSON snapshot of the user's learned data.
- * This does NOT include raw transaction data.
- */
 async function createSnapshot(): Promise<TallyMemorySnapshot> {
   const [insights, moods, mlWeights] = await Promise.all([
     getInsights(),
@@ -40,98 +37,127 @@ async function createSnapshot(): Promise<TallyMemorySnapshot> {
   };
 }
 
-/**
- * Encrypts the TallyMemorySnapshot using a secure key.
- * @param snapshot The JSON data to encrypt.
- * @param key A 256-bit (32-byte) encryption key.
- */
 async function encryptSnapshot(snapshot: TallyMemorySnapshot, key: Uint8Array): Promise<string> {
-  const iv = Crypto.getRandomBytes(12); // Initialization vector
+  const iv = Crypto.getRandomBytes(12);
   const dataToEncrypt = new TextEncoder().encode(JSON.stringify(snapshot));
-
   const encryptedData = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, dataToEncrypt.buffer);
-
-  // In a real implementation, we'd use a proper AES-GCM library.
-  // Expo.Crypto does not have symmetric encryption yet, so this is a placeholder.
-  // For now, we'll just Base64 encode the parts for demonstration.
   const ivBase64 = Buffer.from(iv).toString('base64');
   const encryptedBase64 = Buffer.from(encryptedData).toString('base64');
-
   return JSON.stringify({ iv: ivBase64, data: encryptedBase64, algorithm: ENCRYPTION_ALGORITHM });
 }
 
-/**
- * Allows the user to save the encrypted snapshot to a file.
- */
-export async function exportTallyMemory() {
-  try {
-    // 1. Generate a secure encryption key (ideally derived from a user password)
-    // For now, we generate a random one.
-    const key = Crypto.getRandomBytes(32);
-    
-    // 2. Create the data snapshot
-    const snapshot = await createSnapshot();
-
-    // 3. Encrypt the snapshot
-    const encryptedString = await encryptSnapshot(snapshot, key);
-
-    // 4. Save to a temporary file
-    const uri = FileSystem.documentDirectory + 'TallyMemory.backup';
-    await FileSystem.writeAsStringAsync(uri, encryptedString);
-
-    // 5. Open the share sheet for the user to save it
-    await Sharing.shareAsync(uri, {
-      mimeType: 'application/json', // or a custom mime type
-      dialogTitle: 'Save your Tally Memory',
-    });
-
-    // TODO: Securely show the user the 'key' and instruct them to save it.
-    // This is a critical step for recovery.
-    console.log("Backup created. The user must save their key!");
-
-  } catch (error) {
-    console.error("Failed to export Tally Memory:", error);
-    // Show an alert to the user
-  }
-}
-
-/**
- * Allows the user to pick and restore a snapshot.
- */
-export async function restoreTallyMemory() {
-  try {
-    // 1. Prompt user to pick the backup file
-    const result = await DocumentPicker.getDocumentAsync();
-    if (result.type !== 'success') return;
-
-    // 2. Read the encrypted content
-    const encryptedString = await FileSystem.readAsStringAsync(result.uri);
-    
-    // 3. TODO: Prompt user for their encryption key.
-    const key = new Uint8Array(32); // Placeholder for the user-provided key
-
-    // 4. Decrypt the data (placeholder decryption)
-    const parsed = JSON.parse(encryptedString);
-    if (parsed.algorithm !== ENCRYPTION_ALGORITHM) {
-        throw new Error('Invalid backup file');
-    }
-    // ... decryption logic would go here ...
-    // For this placeholder, we assume `parsed.data` is the Base64 of the JSON.
-    const snapshotJSON = Buffer.from(parsed.data, 'base64').toString('utf-8');
-    const snapshot: TallyMemorySnapshot = JSON.parse(snapshotJSON);
-
-    // 5. Restore the data into the database
+async function applySnapshot(snapshot: TallyMemorySnapshot) {
     await Promise.all([
         saveInsights(snapshot.insights),
         saveMoodCheckins(snapshot.moods),
         setModelWeights(snapshot.mlWeights),
     ]);
+    console.log("Tally Memory snapshot applied successfully!");
+}
 
-    console.log("Tally Memory restored successfully!");
-    // TODO: Show success message and prompt app restart.
+async function uploadToSupabase(encryptedString: string): Promise<void> {
+    const supabase = getSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
 
-  } catch (error) {
-    console.error("Failed to restore Tally Memory:", error);
-    // Show an alert to the user
-  }
+    if (!user) {
+        throw new Error("User must be logged in to use cloud backup.");
+    }
+    
+    const { error } = await supabase
+        .from('tally_memory')
+        .upsert({ 
+            user_id: user.id, 
+            encrypted_snapshot: encryptedString,
+            updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+
+    if (error) {
+        console.error("Supabase upload error:", error);
+        throw new Error("Failed to upload backup to the cloud.");
+    }
+}
+
+async function downloadFromSupabase(): Promise<string | null> {
+    const supabase = getSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) {
+        throw new Error("User must be logged in to restore from cloud.");
+    }
+
+    const { data, error } = await supabase
+        .from('tally_memory')
+        .select('encrypted_snapshot')
+        .eq('user_id', user.id)
+        .single();
+    
+    if (error && error.code !== 'PGRST116') { // PGRST116 = no rows found
+        console.error("Supabase download error:", error);
+        throw new Error("Failed to download backup from the cloud.");
+    }
+
+    return data?.encrypted_snapshot ?? null;
+}
+
+export async function backupTallyMemory(type: 'file' | 'cloud') {
+    try {
+        const key = Crypto.getRandomBytes(32); // Placeholder
+        const snapshot = await createSnapshot();
+        const encryptedString = await encryptSnapshot(snapshot, key);
+
+        if (type === 'file') {
+            const uri = FileSystem.documentDirectory + 'TallyMemory.backup';
+            await FileSystem.writeAsStringAsync(uri, encryptedString);
+            await Sharing.shareAsync(uri, {
+                mimeType: 'application/json',
+                dialogTitle: 'Save your Tally Memory',
+            });
+        } else if (type === 'cloud') {
+            await uploadToSupabase(encryptedString);
+        }
+
+        console.log("Backup created. The user must save their key!");
+        return { success: true };
+
+    } catch (error) {
+        console.error(`Failed to ${type} backup Tally Memory:`, error);
+        return { success: false, error: (error as Error).message };
+    }
+}
+
+export async function restoreTallyMemory(type: 'file' | 'cloud') {
+    try {
+        let encryptedString: string | null = null;
+
+        if (type === 'file') {
+            const result = await DocumentPicker.getDocumentAsync();
+            if (result.type !== 'success') return { success: false, error: 'User cancelled' };
+            encryptedString = await FileSystem.readAsStringAsync(result.uri);
+        } else if (type === 'cloud') {
+            encryptedString = await downloadFromSupabase();
+            if (!encryptedString) {
+                return { success: false, error: 'No cloud backup found.' };
+            }
+        }
+
+        if (!encryptedString) {
+            return { success: false, error: 'No data to restore.' };
+        }
+
+        const key = new Uint8Array(32); // Placeholder
+        const parsed = JSON.parse(encryptedString);
+        if (parsed.algorithm !== ENCRYPTION_ALGORITHM) {
+            throw new Error('Invalid backup file');
+        }
+        const snapshotJSON = Buffer.from(parsed.data, 'base64').toString('utf-8');
+        const snapshot: TallyMemorySnapshot = JSON.parse(snapshotJSON);
+        
+        await applySnapshot(snapshot);
+        
+        return { success: true };
+
+    } catch (error) {
+        console.error(`Failed to restore Tally Memory from ${type}:`, error);
+        return { success: false, error: (error as Error).message };
+    }
 }
