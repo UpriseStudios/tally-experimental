@@ -117,7 +117,9 @@ export const [EntitlementsProvider, useEntitlements] = createContextHook<Entitle
    * Replace later with real IAP purchase + receipt validation.
    */
   const purchasePro = useCallback(async () => {
+    setIsLoading(true);
     await _setHasPro(true);
+    setIsLoading(false);
   }, [_setHasPro]);
 
   /**
