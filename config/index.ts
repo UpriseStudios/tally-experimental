@@ -103,11 +103,37 @@ export const config = {
   },
 
   /**
+   * Intelligence Engine (v2.0)
+   */
+  intelligence: {
+    // User opt-in required
+    defaultEnabled: false,
+    
+    // Training requirements
+    minTransactionsForTraining: 50,
+    trainingWindowDays: 90,
+    
+    // Confidence thresholds
+    minConfidenceToShow: 0.6,
+    highConfidenceThreshold: 0.8,
+    
+    // Performance limits
+    cpuBudgetMs: 150,      // Max 150ms per operation
+    maxModelSizeMB: 10,    // Max 10MB model size
+    batteryAwareScheduling: true,
+    
+    // Feature flags
+    enableAnomalyDetection: true,
+    enableCategoryLearning: true,
+    enableIncomePrediction: true,
+  },
+
+  /**
    * App Metadata
    */
   app: {
-    version: '1.0.0',
-    buildNumber: 1,
+    version: '2.0.0',  // v2.0 - Intelligence Engine
+    buildNumber: 2,
     name: 'Tally Budget Watcher',
     tagline: 'Your calm financial companion',
   },
@@ -117,6 +143,6 @@ export const config = {
 export type Config = typeof config;
 
 // Convenience exports
-export const { support, legal, pricing, foresights, metrics, ui, features, app } = config;
+export const { support, legal, pricing, foresights, metrics, ui, features, intelligence, app } = config;
 
 export default config;

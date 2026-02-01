@@ -12,6 +12,7 @@ import { getDaysAgo, getDaysAhead, getCurrentMonthRange } from '@/utils/date';
 import { formatCurrency } from '@/utils/currency';
 import { calculateFinancialMetrics, FinancialMetrics } from './financialMetrics';
 import { foresights as foresightsConfig } from '@/config';
+import { getIntelligenceEngine, AnomalySignal } from './intelligenceEngine';
 
 export type ForesightType =
   | 'tight_cash_window'
@@ -31,6 +32,10 @@ export interface Foresight extends Insight {
   predictedDate?: string; // When this will happen
   recommendedActions?: string[];
   dismissedUntil?: string; // For snoozing
+  
+  // v2.0: ML enhancement metadata
+  mlEnhanced?: boolean;     // True if confidence was adjusted by ML
+  mlReasoning?: string;     // Explanation of ML adjustment
 }
 
 export interface ForesightEngineInput {
@@ -53,8 +58,9 @@ export class ForesightsEngine {
 
   /**
    * Generate all foresights and return prioritized list
+   * v2.0: Now includes optional ML enhancement
    */
-  generateForesights(isPro: boolean = false): Foresight[] {
+  async generateForesights(isPro: boolean = false): Promise<Foresight[]> {
     this.foresights = [];
 
     // F1: Upcoming Tight Cash Window (FREE)
@@ -83,11 +89,59 @@ export class ForesightsEngine {
       this.foresights.push(...this.detectFinancialStress());
     }
 
+    // v2.0: Apply ML enhancements (if learning enabled)
+    const mlEnhanced = await this.applyMLEnhancements(this.foresights);
+
     // Sort by priority (risk × time proximity × impact)
-    const prioritized = this.prioritizeForesights(this.foresights);
+    const prioritized = this.prioritizeForesights(mlEnhanced);
     
     // Apply confidence gating - filter out low-confidence predictions
     return this.applyConfidenceGating(prioritized);
+  }
+
+  /**
+   * v2.0: Apply ML enhancements to foresights
+   * 
+   * ML adjusts confidence and priority, never creates new foresights
+   */
+  private async applyMLEnhancements(foresights: Foresight[]): Promise<Foresight[]> {
+    const intelligence = getIntelligenceEngine();
+    
+    // Check if learning is enabled
+    const learningEnabled = await intelligence.isEnabled();
+    if (!learningEnabled) {
+      return foresights; // No ML, return as-is
+    }
+
+    // Detect anomalies (ML signals)
+    const signals = await intelligence.detectAnomalies(this.input.transactions);
+    
+    if (signals.length === 0) {
+      return foresights; // No signals, return as-is
+    }
+
+    // Enhance each foresight with ML confidence adjustments
+    const enhanced = foresights.map(foresight => {
+      const adjustment = intelligence.adjustForesightConfidence(
+        {
+          id: foresight.id,
+          type: foresight.type,
+          confidence: foresight.confidence,
+          foresightType: foresight.foresightType,
+        },
+        signals
+      );
+
+      // Return enhanced foresight
+      return {
+        ...foresight,
+        confidence: adjustment.adjustedConfidence,
+        mlEnhanced: adjustment.mlEnhanced,
+        mlReasoning: adjustment.mlEnhanced ? adjustment.reasoning : undefined,
+      };
+    });
+
+    return enhanced;
   }
 
   /**
@@ -687,12 +741,12 @@ export class ForesightsEngine {
 /**
  * Generate foresights for user
  */
-export function generateForesights(
+export async function generateForesights(
   input: ForesightEngineInput,
   isPro: boolean = false
-): Foresight[] {
+): Promise<Foresight[]> {
   const engine = new ForesightsEngine(input);
-  const foresights = engine.generateForesights(isPro);
+  const foresights = await engine.generateForesights(isPro);
 
   // Limit foresights for free users (2 foresights)
   if (!isPro) {
