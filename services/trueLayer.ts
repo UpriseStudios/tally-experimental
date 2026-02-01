@@ -24,7 +24,7 @@ export const TRUELAYER_CONFIG = {
   clientId: ((Constants.expoConfig?.extra as any)?.truelayerClientId as string) ?? '',
   // SECURITY: Mobile apps are "public clients". Do NOT embed a client secret in the app.
   // We use Authorization Code + PKCE instead.
-  redirectUri: 'tally://truelayer/callback',
+  redirectUri: 'tally://oauth/callback',
   authUrl: 'https://auth.truelayer.com',
   apiUrl: 'https://api.truelayer.com',
   scopes: ['info', 'accounts', 'balance', 'transactions', 'offline_access'],

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tally Budget Watcher",
     "slug": "tally-budget-watcher",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "tally",
@@ -15,7 +15,13 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.uprise.tally-budget-watcher"
+      "bundleIdentifier": "app.uprise.tally-budget-watcher",
+      "infoPlist": {
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLSchemes": ["tally"]\n          }
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -26,12 +32,12 @@
       "intentFilters": [
         {
           "action": "VIEW",
-          "autoVerify": false,
+          "autoVerify": true,
           "category": ["BROWSABLE", "DEFAULT"],
           "data": [
             {
               "scheme": "tally",
-              "host": "truelayer",
+              "host": "oauth",
               "pathPrefix": "/callback"
             }
           ]
@@ -39,7 +45,7 @@
       ]
     },
     "extra": {
-      "truelayerClientId": "YOUR_TRUELAYER_CLIENT_ID",
+      "truelayerClientId": "sandbox-tallybyuprise-e9be1f",
       "supabaseUrl": "YOUR_SUPABASE_URL",
       "supabaseAnonKey": "YOUR_SUPABASE_ANON_KEY"
     },

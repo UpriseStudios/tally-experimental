@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   View, 
   Text, 
@@ -6,12 +6,13 @@ import {
   FlatList,
   TextInput,
   Pressable,
+  Button,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search, X, Filter } from 'lucide-react-native';
 import colors from '@/constants/colors';
 import TransactionCard from '@/components/TransactionCard';
-import { mockTransactions } from '@/mocks/transactions';
+import { trueLayerService } from '@/services/trueLayer';
 import { Transaction, TransactionCategory, CATEGORY_CONFIG } from '@/types';
 
 const FILTER_OPTIONS: { label: string; value: TransactionCategory | 'all' }[] = [
@@ -28,9 +29,36 @@ export default function TransactionsScreen() {
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<TransactionCategory | 'all'>('all');
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+
+  useEffect(() => {
+    const fetchTransactions = async () => {
+      if (trueLayerService.isAuthenticated()) {
+        try {
+          const accounts = await trueLayerService.getAccounts();
+          if (accounts.length > 0) {
+            const truelayerTransactions = await trueLayerService.getTransactions(accounts[0].account_id);
+            const formattedTransactions: Transaction[] = truelayerTransactions.map((t: any) => ({
+              id: t.transaction_id,
+              amount: t.amount,
+              merchant: t.description,
+              date: t.timestamp,
+              category: t.transaction_category.toLowerCase().replace(/ /g, '_') as TransactionCategory,
+              type: t.transaction_type === 'DEBIT' ? 'expense' : 'income',
+            }));
+            setTransactions(formattedTransactions);
+          }
+        } catch (error) {
+          console.error('Error fetching transactions:', error);
+        }
+      }
+    };
+
+    fetchTransactions();
+  }, []);
 
   const filteredTransactions = useMemo(() => {
-    let results = mockTransactions;
+    let results = transactions;
 
     if (selectedFilter !== 'all') {
       results = results.filter(t => t.category === selectedFilter);
@@ -45,7 +73,7 @@ export default function TransactionsScreen() {
     }
 
     return results;
-  }, [searchQuery, selectedFilter]);
+  }, [searchQuery, selectedFilter, transactions]);
 
   const groupedTransactions = useMemo(() => {
     const groups: { title: string; data: Transaction[] }[] = [];
@@ -157,7 +185,7 @@ export default function TransactionsScreen() {
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Text style={styles.emptyTitle}>No transactions found</Text>
-            <Text style={styles.emptyText}>Try adjusting your search or filters</Text>
+            <Text style={styles.emptyText}>Connect your bank account to see your transactions</Text>
           </View>
         }
       />
