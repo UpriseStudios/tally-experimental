@@ -13,51 +13,47 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import {
-  Calendar,
   Camera,
-  ChevronRight,
-  Gift,
   PlusCircle,
-  Repeat,
-  Smile,
 } from 'lucide-react-native';
 
+// --- Tally Data Layer & Services ---
 import {
   Transaction as DbTransaction,
   getTransactions,
   addTransaction,
   addMoodCheckin,
+  getMoodCheckins, // Import getMoodCheckins
 } from '@/db';
-import SkeletonLoader from '@/components/SkeletonLoader';
-
-import { useEntitlements } from '@/contexts/EntitlementsContext';
-import { useWellness } from '@/contexts/WellnessContext';
-
-import AddExpenseModal from '@/components/AddExpenseModal';
-import BreathingSpaceCard from '@/components/BreathingSpaceCard';
-import CashFlowCalendarModal from '@/components/CashFlowCalendarModal';
-import InsightCard from '@/components/InsightCard';
-import MoodCheckinModal from '@/components/MoodCheckinModal';
-import PaydayPlanModal from '@/components/PaydayPlanModal';
-import QuickAction from '@/components/QuickAction';
-import ReceiptScannerModal from '@/components/ReceiptScannerModal';
-import SafeToSpendCard from '@/components/SafeToSpendCard';
-import SectionHeader from '@/components/SectionHeader';
-import SubscriptionAuditModal from '@/components/SubscriptionAuditModal';
-import TransactionCard from '@/components/TransactionCard';
-
 import { generateForesights } from '@/services/foresights';
 import {
   calculateDailySpendingLimit,
   getNextPayday,
 } from '@/services/financialMetrics';
+import { detectScatteredSpending, ScatteredSpendingPattern } from '@/services/intelligenceEngine';
+
+// --- UI Components ---
+import SkeletonLoader from '@/components/SkeletonLoader';
+import AddExpenseModal from '@/components/AddExpenseModal';
+import BreathingSpaceCard from '@/components/BreathingSpaceCard';
+import CashFlowCalendarModal from '@/components/CashFlowCalendarModal';
+import InsightCard from '@/components/InsightCard';
+import MoodCheckinModal from '@/components/MoodCheckinModal';
+import QuickAction from '@/components/QuickAction';
+import ReceiptScannerModal from '@/components/ReceiptScannerModal';
+import SafeToSpendCard from '@/components/SafeToSpendCard';
+import SectionHeader from '@/components/SectionHeader';
+import SubscriptionAuditModal from '@/components/SubscriptionAuditModal';
+import SupportNudgeCard from '@/components/SupportNudgeCard';
+import TransactionCard from '@/components/TransactionCard';
+
+// --- Contexts & Utils ---
+import { useEntitlements } from '@/contexts/EntitlementsContext';
+import { useWellness } from '@/contexts/WellnessContext';
 import colors from '@/constants/colors';
-import {
-  getTimeOfDayGreeting,
-  formatRelativeDate,
-} from '@/utils/date';
+import { getTimeOfDayGreeting, formatRelativeDate } from '@/utils/date';
 import { formatCurrencyCompact } from '@/utils/currency';
-import { Transaction, MoodLevel } from '@/types';
+import { Transaction, MoodLevel, Foresight } from '@/types';
 import {
   getCashFlowEvents,
   getSafeToSpend,
@@ -73,44 +69,53 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
+  // --- State ---
   const [isLoading, setIsLoading] = useState(true);
   const [transactions, setTransactions] = useState<DbTransaction[]>([]);
-  
+  const [topForesights, setTopForesights] = useState<Foresight[]>([]);
   const { canViewSubscriptionAudit } = useEntitlements();
   const { addMoodEntry } = useWellness();
-
   const [refreshing, setRefreshing] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [showMoodCheckin, setShowMoodCheckin] = useState(false);
-  const [showPaydayPlan, setShowPaydayPlan] = useState(false);
   const [showCashFlow, setShowCashFlow] = useState(false);
   const [showSubscriptionAudit, setShowSubscriptionAudit] = useState(false);
 
-  const fetchTransactions = useCallback(async () => {
+  // --- Data Fetching ---
+  const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
       const dbTransactions = await getTransactions();
       setTransactions(dbTransactions);
+
+      // Generate foresights after fetching data
+      const newForesights = await generateForesights(
+        { currentBalance: balance, transactions: dbTransactions, recurringCharges: mockRecurringCharges },
+        canViewSubscriptionAudit
+      );
+      setTopForesights(newForesights);
+
     } catch (e) {
-      console.error("Failed to fetch transactions:", e);
-      Alert.alert("Error", "Could not load transaction data.");
+      console.error("Failed to fetch data:", e);
+      Alert.alert("Error", "Could not load your financial data.");
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [canViewSubscriptionAudit]); // Add balance if it becomes dynamic
 
   useEffect(() => {
-    fetchTransactions();
-  }, [fetchTransactions]);
+    fetchData();
+  }, [fetchData]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    await fetchTransactions();
+    await fetchData();
     setRefreshing(false);
-  }, [fetchTransactions]);
+  }, [fetchData]);
 
+  // --- Financial Calculations & Insights ---
   const balance = mockAccounts?.[0]?.balance ?? 1847.32;
   const todayTotal = getTodayTotal();
   const weeklyTotal = getWeeklyTotal();
@@ -119,38 +124,37 @@ export default function TodayScreen() {
   const cashFlowEvents = getCashFlowEvents();
   const subscriptions = getSubscriptionAuditItems();
 
-  // --- Daily Spending Limit Calculation ---
   const dailySpendLimit = useMemo(() => {
-    const nextPayday = getNextPayday(); // Uses mock for now
+    const nextPayday = getNextPayday();
     return calculateDailySpendingLimit(balance, nextPayday);
   }, [balance]);
 
-  const topForesights = useMemo(() => {
-    return generateForesights(
-      { currentBalance: balance, transactions, recurringCharges: mockRecurringCharges },
-      canViewSubscriptionAudit
-    ).slice(0, 3);
-  }, [balance, transactions, canViewSubscriptionAudit]);
+  const scatteredSpendingPattern = useMemo((): ScatteredSpendingPattern | { isDetected: false } => {
+    return detectScatteredSpending(transactions);
+  }, [transactions]);
 
   const recentTransactions = useMemo(() => transactions.slice(0, 5), [transactions]);
 
+  // --- Handlers ---
   const handleSaveTransaction = async (transactionData: Omit<DbTransaction, 'id'>, type: 'scan' | 'manual') => {
     const newTransaction: DbTransaction = {
       ...transactionData,
       accountId: mockAccounts[0].id,
       id: `${type}_${Date.now()}`,
+      date: new Date().toISOString(),
     };
     try {
+      setTransactions(prev => [newTransaction, ...prev]); // Optimistic update
       await addTransaction(newTransaction);
-      await fetchTransactions();
+      await fetchData(); // Re-fetch all data to ensure consistency and regenerate insights
       Alert.alert(
         type === 'scan' ? 'Receipt Saved' : 'Expense Added',
-        `Added ${newTransaction.name} for ${formatCurrencyCompact(Math.abs(newTransaction.amount))}`,
-        [{ text: 'OK' }]
+        `Added ${newTransaction.name} for ${formatCurrencyCompact(Math.abs(newTransaction.amount))}`
       );
     } catch (e) {
       console.error("Failed to save transaction:", e);
       Alert.alert("Error", "Could not save your transaction.");
+      await fetchData(); // Re-fetch on error to revert optimistic update
     }
   };
 
@@ -158,12 +162,11 @@ export default function TodayScreen() {
     try {
       await addMoodCheckin(mood, note);
       addMoodEntry(mood, note);
+      await fetchData(); // Re-fetch data to potentially generate new insights
     } catch (e) {
       console.error("Failed to save mood check-in:", e);
     }
   };
-
-  const handleOpenCashFlow = () => { setShowCashFlow(true); };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -178,24 +181,29 @@ export default function TodayScreen() {
           <Text style={styles.date}>{formatRelativeDate(new Date())}</Text>
         </View>
 
+        {scatteredSpendingPattern.isDetected && (
+            <SupportNudgeCard
+                title="A Moment to Pause?"
+                message={`You'''ve made ${scatteredSpendingPattern.transactionCount} small purchases recently. Just a gentle nudge to be mindful of your spending flow.`}
+            />
+        )}
+        
         <SafeToSpendCard
           balance={balance}
           upcomingBills={upcomingTotal}
           safeAmount={safeToSpend}
-          onPress={handleOpenCashFlow}
+          onPress={() => setShowCashFlow(true)}
         />
 
-        {/* --- Enhanced Breathing Space Card --- */}
         <BreathingSpaceCard
           currentBalance={balance}
           transactions={transactions}
           dailySpendLimit={dailySpendLimit}
         />
-        {/* ------------------------------------ */}
 
         {topForesights.length > 0 && (
           <View style={styles.foresightsSection}>
-            <SectionHeader title="Important" subtitle="Upcoming financial events"/>
+            <SectionHeader title="For You" subtitle="Insights based on your activity"/>
             {topForesights.map((foresight) => (
               <InsightCard key={foresight.id} insight={foresight} isForesight onPress={() => router.push('/(tabs)/insights')}/>
             ))}
@@ -214,7 +222,7 @@ export default function TodayScreen() {
 
         <View style={styles.section}>
           <SectionHeader title="Recent" action="See all" onAction={() => router.push('/(tabs)/transactions')}/>
-          {isLoading ? (
+          {isLoading && topForesights.length === 0 ? (
             <View>
               <SkeletonLoader /><SkeletonLoader /><SkeletonLoader />
             </View>
@@ -227,6 +235,7 @@ export default function TodayScreen() {
 
       </ScrollView>
 
+      {/* --- Modals --- */}
       <ReceiptScannerModal visible={showScanner} onClose={() => setShowScanner(false)} onSave={(data) => handleSaveTransaction(data, 'scan')} />
       <AddExpenseModal visible={showAddExpense} onClose={() => setShowAddExpense(false)} onSave={(data) => handleSaveTransaction(data, 'manual')} />
       <MoodCheckinModal visible={showMoodCheckin} onClose={() => setShowMoodCheckin(false)} onSave={handleSaveMood} />

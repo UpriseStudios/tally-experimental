@@ -161,5 +161,18 @@ export const addMoodCheckin = async (mood: number, note?: string): Promise<void>
   });
 };
 
+export const getMoodCheckins = async (): Promise<MoodCheckin[]> => {
+  return new Promise((resolve, reject) => {
+    db.transaction(async tx => {
+      try {
+        const rs = await executeSqlAsync(tx, 'SELECT * FROM mood_checkins ORDER BY date DESC;');
+        resolve(rs.rows._array);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
+};
+
 
 export default db;

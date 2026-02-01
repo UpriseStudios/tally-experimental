@@ -1,112 +1,64 @@
+
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Heart, ChevronRight, X } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
+import { Zap } from 'lucide-react-native'; // Or another suitable icon
 import colors from '@/constants/colors';
 
 interface SupportNudgeCardProps {
-  onViewSupport: () => void;
-  onDismiss: () => void;
+  title: string;
+  message: string;
+  onPress?: () => void;
 }
 
-export default function SupportNudgeCard({ onViewSupport, onDismiss }: SupportNudgeCardProps) {
-  const handlePress = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    onViewSupport();
-  };
-
-  const handleDismiss = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    onDismiss();
-  };
-
+/**
+ * A card used to display gentle, supportive nudges based on spending behaviors.
+ * Part of the "Mindful Moments" feature.
+ */
+const SupportNudgeCard: React.FC<SupportNudgeCardProps> = ({ title, message, onPress }) => {
   return (
-    <View style={styles.container}>
-      <Pressable 
-        style={styles.dismissButton}
-        onPress={handleDismiss}
-        hitSlop={12}
-      >
-        <X size={16} color={colors.textMuted} />
-      </Pressable>
-
-      <View style={styles.iconContainer}>
-        <Heart size={24} color={colors.rose} fill={colors.rose} />
-      </View>
-
-      <Text style={styles.title}>Money has felt heavier than usual lately.</Text>
-      
-      <Text style={styles.description}>
-        If it's causing stress, free, confidential help is available. You don't have to carry this alone.
-      </Text>
-
-      <Pressable 
-        style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-        onPress={handlePress}
-      >
-        <Text style={styles.buttonText}>View support options</Text>
-        <ChevronRight size={18} color={colors.rose} />
-      </Pressable>
-    </View>
+    <Pressable style={styles.container} onPress={onPress}>
+        <View style={styles.iconContainer}>
+            <Zap size={22} color={colors.purple} />
+        </View>
+        <View style={styles.textContainer}>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.message}>{message}</Text>
+        </View>
+    </Pressable>
   );
-}
+};
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.roseMuted,
-    borderRadius: 20,
-    padding: 24,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: colors.rose + '25',
-    alignItems: 'center',
-  },
-  dismissButton: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    padding: 4,
-  },
-  iconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.rose + '20',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '600' as const,
-    color: colors.text,
-    textAlign: 'center',
-    marginBottom: 10,
-    lineHeight: 24,
-  },
-  description: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 20,
-    paddingHorizontal: 8,
-  },
-  button: {
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    padding: 16,
+    marginVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.rose + '20',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
   },
-  buttonPressed: {
-    opacity: 0.7,
+  iconContainer: {
+    marginRight: 16,
+    backgroundColor: 'rgba(124, 92, 255, 0.1)', // purple muted
+    padding: 10,
+    borderRadius: 999,
   },
-  buttonText: {
+  textContainer: {
+    flex: 1,
+  },
+  title: {
     fontSize: 15,
-    fontWeight: '600' as const,
-    color: colors.rose,
+    fontWeight: '600',
+    color: colors.text,
+    marginBottom: 4,
+  },
+  message: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    lineHeight: 18,
   },
 });
+
+export default SupportNudgeCard;
