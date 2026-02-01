@@ -19,6 +19,7 @@ import {
   FileText,
   AlertTriangle,
   GitBranch,
+  Zap,
 } from 'lucide-react-native';
 import colors from '@/constants/colors';
 
@@ -198,7 +199,7 @@ export default function HowTallyThinksScreen({
           </Text>
         </View>
 
-        <View style={[styles.section, styles.lastSection]}>
+        <View style={styles.section}>
           <SectionHeader
             icon={<GitBranch size={20} color={colors.text} />}
             title="Rollout Plan"
@@ -213,6 +214,20 @@ export default function HowTallyThinksScreen({
             <Text style={styles.bold}>v2.2:</Text> Optional explanation tone refinement.
           </BulletPoint>
         </View>
+
+        <View style={[styles.section, styles.lastSection]}>
+          <SectionHeader
+            icon={<Zap size={20} color={colors.purple} />}
+            title="The Future: The Lumen Bridge"
+          />
+          <Text style={styles.bodyText}>
+            Tally is the precursor to Lumen, a future app designed to help neurodiverse, overloaded, and stressed individuals organise and calm their life.
+          </Text>
+          <Text style={styles.bodyText}>
+            The "Lumen Bridge" will be a privacy-first connection that allows Tally to share aggregated financial signals—never raw transaction details—with Lumen. This will help you understand the relationship between your spending habits and your well-being, empowering true self-awareness.
+          </Text>
+        </View>
+
       </ScrollView>
     </View>
   );
@@ -326,6 +341,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.textSecondary,
+  },
+  exampleCard: {
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 16,
+    marginVertical: 12,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.purple,
+  },
+  exampleText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
   },
 });
 
