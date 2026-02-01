@@ -1,13 +1,3 @@
-/**
- * How Tally Thinks Screen
- * 
- * Transparency page explaining how Tally analyzes finances.
- * Shows when:
- * - User taps "How Tally Thinks" in settings
- * - User enables learning for the first time
- * 
- * Tone: Calm, transparent, trust-building
- */
 
 import React from 'react';
 import {
@@ -23,22 +13,35 @@ import {
   X,
   Shield,
   Lock,
-  TrendingUp,
   Brain,
-  AlertCircle,
-  CheckCircle,
-  Eye,
+  Cpu,
+  Sliders,
+  FileText,
+  AlertTriangle,
+  GitBranch,
 } from 'lucide-react-native';
 import colors from '@/constants/colors';
 
 interface HowTallyThinksScreenProps {
   onClose?: () => void;
-  showAsModal?: boolean;
 }
+
+const SectionHeader: React.FC<{ icon: React.ReactNode; title: string }> = ({ icon, title }) => (
+  <View style={styles.sectionHeader}>
+    {icon}
+    <Text style={styles.sectionTitle}>{title}</Text>
+  </View>
+);
+
+const BulletPoint: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <View style={styles.bulletItem}>
+    <Text style={styles.bulletDot}>•</Text>
+    <Text style={styles.bulletText}>{children}</Text>
+  </View>
+);
 
 export default function HowTallyThinksScreen({
   onClose,
-  showAsModal = false,
 }: HowTallyThinksScreenProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -53,7 +56,6 @@ export default function HowTallyThinksScreen({
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>How Tally Thinks</Text>
         <Pressable
@@ -70,282 +72,146 @@ export default function HowTallyThinksScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Introduction */}
         <View style={styles.section}>
           <Text style={styles.intro}>
-            Tally is designed to help you feel calmer and more in control of your money — without judging, profiling, or selling your data.
-          </Text>
-          <Text style={styles.intro}>
-            This page explains, in plain language, how Tally analyses your finances and why you can trust it.
+            Tally v2 introduces a privacy-first, on-device intelligence engine to enhance your financial foresight. This page explains how it works, what data it uses, and why it's built to be trustworthy.
           </Text>
         </View>
 
-        {/* What Tally Is (and Is Not) */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Eye size={20} color={colors.text} />
-            <Text style={styles.sectionTitle}>What Tally Is (and Is Not)</Text>
-          </View>
-          
-          <View style={styles.bulletList}>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>Tally is <Text style={styles.bold}>not a chatbot</Text></Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>Tally does <Text style={styles.bold}>not give financial advice</Text></Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>Tally does <Text style={styles.bold}>not compare you to other people</Text></Text>
-            </View>
-          </View>
+          <SectionHeader
+            icon={<Shield size={20} color={colors.teal} />}
+            title="Core Principles"
+          />
+          <BulletPoint>
+            <Text style={styles.bold}>Local-first:</Text> All learning and analysis happens on your device. Nothing is sent to the cloud.
+          </BulletPoint>
+          <BulletPoint>
+            <Text style={styles.bold}>Rule-led:</Text> The engine adjusts confidence, but deterministic rules still define financial outcomes.
+          </BulletPoint>
+          <BulletPoint>
+            <Text style={styles.bold}>Explainable:</Text> Every insight aims to provide a clear 'why'.
+          </BulletPoint>
+          <BulletPoint>
+            <Text style={styles.bold}>Conservative:</Text> When uncertain, Tally shows fewer, safer insights.
+          </BulletPoint>
+          <BulletPoint>
+            <Text style={styles.bold}>Non-creepy:</Text> We follow the Uprise Standard: no profiling, no judgemental language.
+          </BulletPoint>
+        </View>
 
+        <View style={styles.section}>
+          <SectionHeader
+            icon={<FileText size={20} color={colors.text} />}
+            title="What the Engine Is (and Is Not)"
+          />
           <Text style={styles.bodyText}>
-            Tally is a personal finance companion that looks for patterns in your own data and highlights what matters.
+            This engine is <Text style={styles.bold}>not a chatbot, not an LLM, and not a decision-maker</Text>. It is a signal amplifier layered on top of our existing foresight rules to provide more timely and relevant insights.
           </Text>
         </View>
 
-        {/* Your Data Stays on Your Device */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Lock size={20} color={colors.income} />
-            <Text style={styles.sectionTitle}>Your Data Stays on Your Device</Text>
-          </View>
-          
-          <Text style={styles.bodyText}>
-            All analysis happens on your phone:
-          </Text>
-
-          <View style={styles.bulletList}>
-            <View style={styles.bulletItem}>
-              <CheckCircle size={16} color={colors.income} />
-              <Text style={styles.bulletText}>Your transactions are never uploaded for profiling</Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <CheckCircle size={16} color={colors.income} />
-              <Text style={styles.bulletText}>No one else's data is used to judge you</Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <CheckCircle size={16} color={colors.income} />
-              <Text style={styles.bulletText}>There is no advertising or behavioural scoring</Text>
-            </View>
-          </View>
-
-          <Text style={styles.highlight}>
-            You can turn learning off at any time.
-          </Text>
-        </View>
-
-        {/* How Insights Are Created */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <TrendingUp size={20} color={colors.purple} />
-            <Text style={styles.sectionTitle}>How Insights Are Created</Text>
-          </View>
-          
-          <Text style={styles.bodyText}>
-            Tally uses two layers working together:
-          </Text>
-
+          <SectionHeader
+            icon={<GitBranch size={20} color={colors.purple} />}
+            title="High-Level Architecture"
+          />
+          <Text style={styles.bodyText}>The engine has three layers:</Text>
           <View style={styles.layerCard}>
-            <Text style={styles.layerNumber}>1.</Text>
+            <Text style={styles.layerNumber}>1</Text>
             <View style={styles.layerContent}>
-              <Text style={styles.layerTitle}>Financial rules (always on)</Text>
-              <Text style={styles.layerDescription}>
-                Deterministic logic that looks for specific patterns
-              </Text>
+              <Text style={styles.layerTitle}>Signal Extraction</Text>
+              <Text style={styles.layerDescription}>Identifies patterns using rules and statistics from your financial data.</Text>
             </View>
           </View>
-
           <View style={styles.layerCard}>
-            <Text style={styles.layerNumber}>2.</Text>
+            <Text style={styles.layerNumber}>2</Text>
             <View style={styles.layerContent}>
-              <Text style={styles.layerTitle}>Optional learning (confidence only)</Text>
-              <Text style={styles.layerDescription}>
-                Adjusts how early or confidently Tally alerts you
-              </Text>
+              <Text style={styles.layerTitle}>Local ML Confidence Layer</Text>
+              <Text style={styles.layerDescription}>Uses on-device machine learning to adjust the confidence of signals.</Text>
             </View>
           </View>
-
-          <Text style={styles.highlight}>
-            Rules decide what matters. Learning only adjusts confidence.
-          </Text>
+          <View style={styles.layerCard}>
+            <Text style={styles.layerNumber}>3</Text>
+            <View style={styles.layerContent}>
+              <Text style={styles.layerTitle}>Presentation & Guardrails</Text>
+              <Text style={styles.layerDescription}>Ensures insights are presented clearly, with safety and transparency.</Text>
+            </View>
+          </View>
         </View>
 
-        {/* Financial Rules */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Shield size={20} color={colors.teal} />
-            <Text style={styles.sectionTitle}>Financial Rules (The Foundation)</Text>
-          </View>
-          
-          <Text style={styles.bodyText}>
-            Rules look for things like:
-          </Text>
-
-          <View style={styles.bulletList}>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>Bills coming up soon</Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>Spending rising faster than usual</Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>Subscriptions that are rarely used</Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>How long your money would last if income stopped</Text>
-            </View>
-          </View>
-
-          <Text style={styles.bodyText}>
-            These rules are deterministic and predictable.
-          </Text>
+          <SectionHeader
+            icon={<Brain size={20} color={colors.purple} />}
+            title="On-Device Training & Learning"
+          />
+           <BulletPoint>
+            <Text style={styles.bold}>Training Data:</Text> The engine learns from your normalised transactions, spending habits, income schedule, and balance history.
+          </BulletPoint>
+          <BulletPoint>
+            <Text style={styles.bold}>Models:</Text> It uses standard models like Isolation Forest for anomaly detection and lightweight gradient boosting for risk classification.
+          </BulletPoint>
+          <BulletPoint>
+            <Text style={styles.bold}>Privacy:</Text> Models are trained incrementally on your device. Training only runs when your device is idle or charging. Your model state is encrypted and never leaves your device.
+          </BulletPoint>
         </View>
 
-        {/* Learning & Pattern Detection */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Brain size={20} color={colors.purple} />
-            <Text style={styles.sectionTitle}>Learning & Pattern Detection</Text>
-          </View>
-          
+          <SectionHeader
+            icon={<AlertTriangle size={20} color={colors.warning} />}
+            title="Confidence & Guardrails"
+          />
           <Text style={styles.bodyText}>
-            If learning is enabled, Tally gradually learns:
-          </Text>
-
-          <View style={styles.bulletList}>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>Your usual spending rhythm</Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>How variable your weeks are</Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <View style={styles.bulletDot} />
-              <Text style={styles.bulletText}>What is normal <Text style={styles.italic}>for you</Text></Text>
-            </View>
-          </View>
-
-          <Text style={styles.bodyText}>
-            This helps Tally spot unusual patterns earlier — not to judge, but to warn.
+            The ML models only output confidence scores. They do not create new foresights. If confidence is below a certain threshold, Tally falls back to the deterministic rules. Uncertainty is always displayed where applicable.
           </Text>
         </View>
-
-        {/* Confidence & Uncertainty */}
+        
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <AlertCircle size={20} color={colors.warning} />
-            <Text style={styles.sectionTitle}>Confidence & Uncertainty</Text>
-          </View>
-          
-          <Text style={styles.bodyText}>
-            Tally never pretends to be certain when it is not.
-          </Text>
-
-          <Text style={styles.bodyText}>
-            If there is not enough data, you will see messages like:
-          </Text>
-
-          <View style={styles.exampleCard}>
-            <Text style={styles.exampleText}>
-              "Not enough history yet — this improves after 30 days."
-            </Text>
-          </View>
-
-          <Text style={styles.highlight}>
-            When confidence is low, Tally shows fewer insights, not more.
-          </Text>
+          <SectionHeader
+            icon={<Lock size={20} color={colors.expense} />}
+            title="Ethics & Non-Creepiness (Uprise Standard)"
+          />
+          <BulletPoint>No emotional manipulation.</BulletPoint>
+          <BulletPoint>No judgemental language.</BulletPoint>
+          <BulletPoint>No behavioural scoring labels.</BulletPoint>
+          <BulletPoint>No cloud profiling.</BulletPoint>
+          <BulletPoint>You can disable learning at any time.</BulletPoint>
         </View>
 
-        {/* What Tally Will Never Do */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Shield size={20} color={colors.expense} />
-            <Text style={styles.sectionTitle}>What Tally Will Never Do</Text>
-          </View>
-          
-          <View style={styles.neverList}>
-            <View style={styles.neverItem}>
-              <X size={16} color={colors.expense} />
-              <Text style={styles.neverText}>
-                It will never label you as 'good' or 'bad' with money
-              </Text>
-            </View>
-            <View style={styles.neverItem}>
-              <X size={16} color={colors.expense} />
-              <Text style={styles.neverText}>
-                It will never manipulate emotions or urgency
-              </Text>
-            </View>
-            <View style={styles.neverItem}>
-              <X size={16} color={colors.expense} />
-              <Text style={styles.neverText}>
-                It will never sell or share your financial behaviour
-              </Text>
-            </View>
-            <View style={styles.neverItem}>
-              <X size={16} color={colors.expense} />
-              <Text style={styles.neverText}>
-                It will never pressure you to spend or invest
-              </Text>
-            </View>
-          </View>
+          <SectionHeader
+            icon={<Sliders size={20} color={colors.text} />}
+            title="User Controls"
+          />
+          <Text style={styles.bodyText}>You have full control:</Text>
+          <BulletPoint>Enable or disable the learning engine.</BulletPoint>
+          <BulletPoint>Clear the learned model at any time.</BulletPoint>
+          <BulletPoint>View the data sources used for learning.</BulletPoint>
         </View>
 
-        {/* You Are Always in Control */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <CheckCircle size={20} color={colors.income} />
-            <Text style={styles.sectionTitle}>You Are Always in Control</Text>
-          </View>
-          
+          <SectionHeader
+            icon={<Cpu size={20} color={colors.text} />}
+            title="Performance & Safety"
+          />
           <Text style={styles.bodyText}>
-            You can:
-          </Text>
-
-          <View style={styles.bulletList}>
-            <View style={styles.bulletItem}>
-              <CheckCircle size={16} color={colors.income} />
-              <Text style={styles.bulletText}>Turn learning on or off</Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <CheckCircle size={16} color={colors.income} />
-              <Text style={styles.bulletText}>Clear learned patterns</Text>
-            </View>
-            <View style={styles.bulletItem}>
-              <CheckCircle size={16} color={colors.income} />
-              <Text style={styles.bulletText}>Use Tally without bank connections</Text>
-            </View>
-          </View>
-
-          <Text style={styles.highlight}>
-            Tally works for you — not the other way around.
+            The engine is designed to be lightweight and efficient, with strict limits on CPU and memory usage. It is also battery-aware and will not run when your device is low on power.
           </Text>
         </View>
 
-        {/* Why This Matters */}
         <View style={[styles.section, styles.lastSection]}>
-          <View style={styles.sectionHeader}>
-            <Shield size={20} color={colors.purple} />
-            <Text style={styles.sectionTitle}>Why This Matters</Text>
-          </View>
-          
-          <Text style={styles.bodyText}>
-            Money apps often overwhelm, shame, or push behaviour.
-          </Text>
-
-          <Text style={styles.finalMessage}>
-            Tally is designed to reduce noise, surface what matters, and help you make calmer decisions over time.
-          </Text>
+          <SectionHeader
+            icon={<GitBranch size={20} color={colors.text} />}
+            title="Rollout Plan"
+          />
+          <BulletPoint>
+            <Text style={styles.bold}>v2.0:</Text> Core engine with rules and confidence ML.
+          </BulletPoint>
+          <BulletPoint>
+            <Text style={styles.bold}>v2.1:</Text> Improved anomaly ranking.
+          </BulletPoint>
+          <BulletPoint>
+            <Text style={styles.bold}>v2.2:</Text> Optional explanation tone refinement.
+          </BulletPoint>
         </View>
       </ScrollView>
     </View>
@@ -383,7 +249,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   section: {
-    marginBottom: 32,
+    marginBottom: 24,
   },
   lastSection: {
     marginBottom: 0,
@@ -397,7 +263,7 @@ const styles = StyleSheet.create({
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     marginBottom: 12,
   },
   sectionTitle: {
@@ -409,39 +275,21 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: colors.text,
-    marginBottom: 12,
   },
   bold: {
     fontWeight: '700',
-  },
-  italic: {
-    fontStyle: 'italic',
-  },
-  highlight: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.text,
-    fontWeight: '600',
-    marginTop: 8,
-    paddingLeft: 12,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.purple,
-  },
-  bulletList: {
-    marginVertical: 8,
   },
   bulletItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     marginBottom: 8,
-    gap: 10,
+    paddingLeft: 8,
   },
   bulletDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.textSecondary,
-    marginTop: 8,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.textSecondary,
+    marginRight: 8,
   },
   bulletText: {
     flex: 1,
@@ -451,6 +299,7 @@ const styles = StyleSheet.create({
   },
   layerCard: {
     flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: colors.card,
     borderRadius: 12,
     padding: 16,
@@ -459,10 +308,10 @@ const styles = StyleSheet.create({
     borderColor: colors.cardBorder,
   },
   layerNumber: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '700',
     color: colors.purple,
-    marginRight: 12,
+    marginRight: 16,
   },
   layerContent: {
     flex: 1,
@@ -478,49 +327,5 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.textSecondary,
   },
-  exampleCard: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 16,
-    marginVertical: 12,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.warning,
-  },
-  exampleText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.textSecondary,
-    fontStyle: 'italic',
-  },
-  neverList: {
-    marginTop: 8,
-  },
-  neverItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-    gap: 10,
-  },
-  neverText: {
-    flex: 1,
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.text,
-  },
-  finalMessage: {
-    fontSize: 16,
-    lineHeight: 24,
-    color: colors.text,
-    fontWeight: '600',
-    marginTop: 8,
-    textAlign: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-  },
 });
+
