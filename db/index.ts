@@ -1,4 +1,3 @@
-
 import * as SQLite from 'expo-sqlite';
 import { runMigrations } from './migrationRunner';
 import { MoodCheckin, PaydayPlan, Transaction } from '@/types';
@@ -126,4 +125,6 @@ export const saveSetting = async (key: string, value: string): Promise<void> => 
 };
 
 
+// --- Export all data access functions ---
+export * from './goals';
 export default db;

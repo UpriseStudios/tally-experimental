@@ -99,7 +99,7 @@ export const config = {
     enableWebSearch: false,      // Disabled in v1
     enableExportData: false,     // Future feature
     enableSharedAccounts: false, // Future feature
-    enableBudgetGoals: false,    // Future feature
+    enableBudgetGoals: true,    // ACTIVATE: Budget Goals feature
   },
 
   /**

@@ -1,4 +1,3 @@
-"""
 import * as SQLite from 'expo-sqlite';
 
 // --- Embedded Migrations ---
@@ -56,6 +55,22 @@ const MIGRATIONS: string[] = [
       incomeAmount REAL NOT NULL,
       priorities TEXT NOT NULL -- Stored as a JSON string
     );
+  `,
+  // Version 3: Add Budget Goals
+  `
+    CREATE TABLE goals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      target_amount REAL NOT NULL,
+      current_amount REAL NOT NULL DEFAULT 0,
+      start_date TEXT NOT NULL,
+      target_date TEXT,
+      icon TEXT,
+      color TEXT,
+      archived INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE INDEX idx_goals_archived ON goals(archived);
   `
 ];
 
@@ -138,4 +153,3 @@ export const runMigrations = async (): Promise<void> => {
     });
   });
 };
-""
