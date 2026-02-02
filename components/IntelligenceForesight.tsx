@@ -1,19 +1,31 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { useIntelligence } from '@/contexts/IntelligenceContext';
-import { LearningStatus } from '@/services/intelligenceEngine';
+import { LearningStatus, intelligenceEngine, CashFlowPrediction } from '@/services/intelligenceEngine';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Feather } from '@expo/vector-icons';
+import { useConnectedAccounts } from '@/contexts/ConnectedAccountsContext';
+import CashFlowPredictionChart from './CashFlowPredictionChart';
 
 export default function IntelligenceForesight() {
-  const { learningStatus, hasOptedIn, optIn, trainModel } = useIntelligence();
+  const { learningStatus, optIn, trainModel } = useIntelligence();
   const { theme } = useTheme();
+  const { accounts } = useConnectedAccounts();
+  const [predictions, setPredictions] = useState<CashFlowPrediction[]>([]);
+
+  useEffect(() => {
+    if (learningStatus === LearningStatus.READY) {
+      const currentBalance = accounts?.[0]?.balance ?? 0;
+      const preds = intelligenceEngine.predict(currentBalance, 30); // Predict for 30 days
+      setPredictions(preds);
+    }
+  }, [learningStatus, accounts]);
 
   const renderContent = () => {
     switch (learningStatus) {
       case LearningStatus.DISABLED:
         return (
-          <View style={styles.container}>
+          <View style={styles.centeredContainer}>
             <Feather name="bar-chart-2" size={24} color={theme.colors.text} />
             <Text style={[styles.title, { color: theme.colors.text }]}>Unlock Financial Foresights</Text>
             <Text style={[styles.subtitle, { color: theme.colors.midGray }]}>
@@ -26,7 +38,7 @@ export default function IntelligenceForesight() {
         );
       case LearningStatus.INSUFFICIENT_DATA:
         return (
-          <View style={styles.container}>
+          <View style={styles.centeredContainer}>
             <Feather name="pie-chart" size={24} color={theme.colors.text} />
             <Text style={[styles.title, { color: theme.colors.text }]}>Learning in Progress</Text>
             <Text style={[styles.subtitle, { color: theme.colors.midGray }]}>
@@ -36,7 +48,7 @@ export default function IntelligenceForesight() {
         );
       case LearningStatus.READY_TO_TRAIN:
         return (
-          <View style={styles.container}>
+          <View style={styles.centeredContainer}>
             <Feather name="cpu" size={24} color={theme.colors.text} />
             <Text style={[styles.title, { color: theme.colors.text }]}>Ready to Train</Text>
             <Text style={[styles.subtitle, { color: theme.colors.midGray }]}>
@@ -49,7 +61,7 @@ export default function IntelligenceForesight() {
         );
       case LearningStatus.TRAINING:
         return (
-          <View style={styles.container}>
+          <View style={styles.centeredContainer}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
             <Text style={[styles.title, { marginTop: theme.spacing.md, color: theme.colors.text }]}>Training Model...</Text>
             <Text style={[styles.subtitle, { color: theme.colors.midGray }]}>
@@ -58,15 +70,13 @@ export default function IntelligenceForesight() {
           </View>
         );
       case LearningStatus.READY:
-        // In a real app, we would show the predictions here.
-        // For now, we'll show a "Ready" state.
         return (
-          <View style={styles.container}>
-             <Feather name="check-circle" size={24} color={theme.colors.mint} />
-            <Text style={[styles.title, { color: theme.colors.text }]}>Foresights Ready</Text>
-            <Text style={[styles.subtitle, { color: theme.colors.midGray }]}>
-              Your financial predictions are available. Check your dashboard for insights.
+          <View>
+            <Text style={[styles.title, { color: theme.colors.text, textAlign: 'left'}]}>Foresights Ready</Text>
+            <Text style={[styles.subtitle, { color: theme.colors.midGray, textAlign: 'left', marginBottom: theme.spacing.md }]}>
+              Here is your 30-day cash flow forecast.
             </Text>
+            <CashFlowPredictionChart predictions={predictions} />
           </View>
         );
       default:
@@ -87,7 +97,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3,
   },
-  container: {
+  centeredContainer: {
     alignItems: 'center',
     justifyContent: 'center',
   },

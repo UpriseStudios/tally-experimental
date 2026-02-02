@@ -80,61 +80,167 @@ class IntelligenceEngine {
    */
   async train(transactions: Transaction[]): Promise<void> {
     if (transactions.length < 50) {
-      throw new Error('Insufficient data to train the model.');
+        throw new Error('Insufficient data to train the model.');
     }
-    
+
     this.status = LearningStatus.TRAINING;
     console.log('Starting model training...');
 
-    // Simulate an async training process
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    // Simulate an async training process with a delay
+    await new Promise(resolve => setTimeout(resolve, 3000));
 
-    // In a real implementation, we would use a library like
-    // tensorflow.js or a custom regression model here.
-    // For now, we'll create a very simple "model".
-    const totalSpending = transactions
-      .filter(t => t.type === 'expense')
-      .reduce((sum, t) => sum + t.amount, 0);
-    const avgDailySpending = totalSpending / 30; // Simple assumption
+    // --- Mock Training Logic ---
+    // 1. Separate transactions by type
+    const expenses = transactions.filter(t => t.type === 'expense');
+    const income = transactions.filter(t => t.type === 'income');
 
-    this.model = { avgDailySpending };
+    // 2. Calculate average daily spending
+    const totalSpending = expenses.reduce((sum, t) => sum + t.amount, 0);
+    // Assuming transactions span roughly 90 days for a more realistic daily average
+    const avgDailySpending = totalSpending / 90;
+
+    // 3. Identify recurring transactions (a simple heuristic)
+    const recurringExpenses = this.identifyRecurring(expenses);
+    const recurringIncome = this.identifyRecurring(income);
+
+    // 4. Build the "model"
+    this.model = {
+        avgDailySpending,
+        recurringExpenses,
+        recurringIncome,
+        lastTrained: new Date().toISOString(),
+    };
+
     this.status = LearningStatus.READY;
-    
-    console.log('Model training complete.');
+    console.log('Model training complete. Model:', this.model);
   }
 
   /**
-   * Predicts future cash flow.
+   * A helper to identify recurring transactions based on name and amount.
+   * This is a simplified approach for demonstration.
+   * @param transactions - A list of transactions to analyze.
+   */
+  private identifyRecurring(transactions: Transaction[]): any[] {
+      const transactionGroups: { [key: string]: Transaction[] } = {};
+      const recurring = [];
+
+      // Group transactions by name
+      for (const t of transactions) {
+          if (!transactionGroups[t.name]) {
+              transactionGroups[t.name] = [];
+          }
+          transactionGroups[t.name].push(t);
+      }
+
+      // Identify groups with 2 or more transactions as potentially recurring
+      for (const name in transactionGroups) {
+          if (transactionGroups[name].length >= 2) {
+              // In a real model, we'd analyze frequency (monthly, weekly)
+              // and amount consistency.
+              const group = transactionGroups[name];
+              const avgAmount = group.reduce((sum, t) => sum + t.amount, 0) / group.length;
+              
+              recurring.push({
+                  name,
+                  amount: avgAmount,
+                  count: group.length,
+                  // A real model would determine the cycle (e.g., 'monthly')
+                  assumedCycle: 'monthly', 
+              });
+          }
+      }
+
+      return recurring;
+  }
+
+
+  /**
+   * Predicts future cash flow using the trained model.
    * @param currentBalance - The user's current account balance.
    * @param days - The number of days into the future to predict.
    * @returns An array of cash flow predictions.
    */
   predict(currentBalance: number, days: number): CashFlowPrediction[] {
     if (this.status !== LearningStatus.READY || !this.model) {
-      console.warn('Prediction engine is not ready.');
-      return [];
+        console.warn('Prediction engine is not ready.');
+        return [];
     }
 
     const predictions: CashFlowPrediction[] = [];
     let predictedBalance = currentBalance;
+    const reasoning: string[] = [
+        `Initial balance: $${currentBalance.toFixed(2)}. `,
+        `Factoring in an average daily spend of $${this.model.avgDailySpending.toFixed(2)}.`
+    ];
+
+    // Check for upcoming recurring transactions
+    const upcomingRecurringExpenses = this.getUpcomingRecurring(this.model.recurringExpenses, days);
+    const upcomingRecurringIncome = this.getUpcomingRecurring(this.model.recurringIncome, days);
+
+    if (upcomingRecurringExpenses.length > 0) {
+        reasoning.push('Includes deductions for upcoming bills.');
+    }
+    if (upcomingRecurringIncome.length > 0) {
+        reasoning.push('Includes deposits from expected income.');
+    }
 
     for (let i = 1; i <= days; i++) {
-      predictedBalance -= this.model.avgDailySpending;
-      const futureDate = new Date();
-      futureDate.setDate(futureDate.getDate() + i);
+        const futureDate = new Date();
+        futureDate.setDate(futureDate.getDate() + i);
 
-      predictions.push({
-        predictedBalance,
-        date: futureDate.toISOString().split('T')[0],
-        confidence: 0.65, // Placeholder confidence
-        reasoning: [
-          `Based on an average daily spend of $${this.model.avgDailySpending.toFixed(2)}.`,
-          'Confidence is moderate as the model is still new.'
-        ],
-      });
+        // Start with daily spending
+        let dailyAdjustment = this.model.avgDailySpending;
+
+        // Subtract recurring expenses for the day
+        const expensesToday = upcomingRecurringExpenses.filter(
+            (e: any) => new Date(e.date).toDateString() === futureDate.toDateString()
+        );
+        for (const expense of expensesToday) {
+            dailyAdjustment += expense.amount;
+        }
+
+        // Add recurring income for the day
+        const incomeToday = upcomingRecurringIncome.filter(
+            (inc: any) => new Date(inc.date).toDateString() === futureDate.toDateString()
+        );
+        for (const income of incomeToday) {
+            dailyAdjustment -= income.amount;
+        }
+
+        predictedBalance -= dailyAdjustment;
+
+        predictions.push({
+            predictedBalance,
+            date: futureDate.toISOString().split('T')[0],
+            confidence: 0.75, // Slightly higher confidence
+            reasoning,
+        });
     }
 
     return predictions;
+  }
+
+  /**
+   * Helper to project dates for recurring transactions.
+   */
+  private getUpcomingRecurring(items: any[], days: number): any[] {
+      const upcoming: any[] = [];
+      const today = new Date();
+
+      for (const item of items) {
+          // For simplicity, assume 'monthly' means it occurs on the same day each month.
+          // A real implementation needs a much more robust date logic.
+          for (let i = 1; i <= days; i++) {
+              const futureDate = new Date();
+              futureDate.setDate(today.getDate() + i);
+
+              // A naive check if it's a 'payday' of sorts
+              if (futureDate.getDate() === today.getDate()) { 
+                  upcoming.push({ ...item, date: futureDate.toISOString() });
+              }
+          }
+      }
+      return upcoming;
   }
 }
 
