@@ -7,7 +7,7 @@ import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { theme } from "@/constants/theme";
+import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import { ConnectedAccountsProvider } from "@/contexts/ConnectedAccountsContext";
 import { EntitlementsProvider } from "@/contexts/EntitlementsContext";
 import { WellnessProvider } from "@/contexts/WellnessContext";
@@ -20,9 +20,10 @@ const queryClient = new QueryClient();
 function AppLayout() {
   const router = useRouter();
   const navState = useRootNavigationState();
+  const { theme, isDark } = useTheme();
 
   useEffect(() => {
-    if (!navState?.key) return; // Wait for navigation to be ready.
+    if (!navState?.key) return;
 
     const checkOnboarding = async () => {
       try {
@@ -41,8 +42,8 @@ function AppLayout() {
   }, [navState?.key]);
 
   return (
-    <Stack 
-      screenOptions={{ 
+    <Stack
+      screenOptions={{
         headerBackTitle: "Back",
         headerStyle: { backgroundColor: theme.colors.background },
         headerTintColor: theme.colors.text,
@@ -63,17 +64,26 @@ export default function RootLayout() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <EntitlementsProvider>
-          <ConnectedAccountsProvider>
-            <WellnessProvider>
-              <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.background }}>
-                <StatusBar style="light" />
-                <AppLayout />
-              </GestureHandlerRootView>
-            </WellnessProvider>
-          </ConnectedAccountsProvider>
-        </EntitlementsProvider>
+        <ThemeProvider>
+          <EntitlementsProvider>
+            <ConnectedAccountsProvider>
+              <WellnessProvider>
+                <ThemedRoot />
+              </WellnessProvider>
+            </ConnectedAccountsProvider>
+          </EntitlementsProvider>
+        </ThemeProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );
+}
+
+function ThemedRoot() {
+  const { theme, isDark } = useTheme();
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <StatusBar style={isDark ? "light" : "dark"} />
+      <AppLayout />
+    </GestureHandlerRootView>
+  )
 }
