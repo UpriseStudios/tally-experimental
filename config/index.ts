@@ -97,7 +97,7 @@ export const config = {
    */
   features: {
     enableWebSearch: false,      // Disabled in v1
-    enableExportData: false,     // Future feature
+    enableExportData: true,      // ENABLED: Data export ✅
     enableSharedAccounts: false, // Future feature
     enableBudgetGoals: true,    // ACTIVATE: Budget Goals feature
   },
