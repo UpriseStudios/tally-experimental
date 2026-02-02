@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -37,6 +36,7 @@ import SectionHeader from '@/components/SectionHeader';
 import SubscriptionAuditModal from '@/components/SubscriptionAuditModal';
 import SupportNudgeCard from '@/components/SupportNudgeCard';
 import TransactionCard from '@/components/TransactionCard';
+import IntelligenceForesight from '@/components/IntelligenceForesight';
 
 // --- Contexts & Utils ---
 import { useEntitlements } from '@/contexts/EntitlementsContext';
@@ -176,6 +176,10 @@ export default function TodayScreen() {
             ))}
           </AnimatedView>
         )}
+
+        <AnimatedView entering={FadeInUp.delay(450).duration(600)}>
+          <IntelligenceForesight />
+        </AnimatedView>
 
         <AnimatedView entering={FadeInUp.delay(500).duration(600)} style={styles.statsRow}>
            <View style={styles.statCard}><Text style={styles.statLabel}>Spent Today</Text><Text style={styles.statAmount}>{formatCurrencyCompact(todayTotal)}</Text></View>

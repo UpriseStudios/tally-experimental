@@ -10,7 +10,6 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { AppProvider } from "@/contexts/AppProvider";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { initializeDB } from "@/db";
-import { BudgetGoalsProvider } from "@/contexts/BudgetGoalsContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -20,7 +19,6 @@ function AppLayout() {
   const router = useRouter();
   const navState = useRootNavigationState();
   
-  // This useEffect handles the redirection after the app is initialized
   useEffect(() => {
     if (!navState?.key) return;
 
@@ -33,7 +31,6 @@ function AppLayout() {
       } catch (error) {
         console.error('Failed to check onboarding status', error);
       } finally {
-        // Hide the splash screen once we're done
         SplashScreen.hideAsync();
       }
     };
@@ -41,7 +38,6 @@ function AppLayout() {
     checkOnboarding();
   }, [navState?.key]);
 
-  // ThemedRoot renders the actual UI, so we can get theme from context here
   const { theme } = useTheme();
 
   return (
@@ -71,7 +67,6 @@ export default function RootLayout() {
   useEffect(() => {
     async function prepare() {
       try {
-        // Initialize the database and run migrations
         await initializeDB();
       } catch (e) {
         console.error("Fatal error during app initialization:", e);
@@ -84,16 +79,14 @@ export default function RootLayout() {
   }, []);
 
   if (!appIsReady) {
-    return null; // Keep showing the native splash screen
+    return null;
   }
 
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <AppProvider>
-          <BudgetGoalsProvider>
-            <ThemedRoot />
-          </BudgetGoalsProvider>
+          <ThemedRoot />
         </AppProvider>
       </QueryClientProvider>
     </ErrorBoundary>

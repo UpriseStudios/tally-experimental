@@ -1,10 +1,12 @@
-
 import React from "react";
 
 import { ThemeProvider } from "./ThemeContext";
 import { ConnectedAccountsProvider } from "./ConnectedAccountsContext";
 import { EntitlementsProvider } from "./EntitlementsContext";
 import { WellnessProvider } from "./WellnessContext";
+import { TransactionsProvider } from "./TransactionsContext";
+import { IntelligenceProvider } from "./IntelligenceContext";
+import { BudgetGoalsProvider } from "./BudgetGoalsContext";
 
 interface AppProviderProps {
   children: React.ReactNode;
@@ -20,7 +22,13 @@ export function AppProvider({ children }: AppProviderProps) {
       <EntitlementsProvider>
         <ConnectedAccountsProvider>
           <WellnessProvider>
-            {children}
+            <TransactionsProvider>
+              <BudgetGoalsProvider>
+                <IntelligenceProvider>
+                  {children}
+                </IntelligenceProvider>
+              </BudgetGoalsProvider>
+            </TransactionsProvider>
           </WellnessProvider>
         </ConnectedAccountsProvider>
       </EntitlementsProvider>
