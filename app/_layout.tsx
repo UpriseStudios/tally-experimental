@@ -52,6 +52,7 @@ function AppLayout() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="(onboarding)/welcome" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
+      <Stack.Screen name="(onboarding)/name" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
       <Stack.Screen name="(onboarding)/restore" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
       <Stack.Screen name="bank-connection" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen name="bank-sync" options={{ presentation: 'modal', headerShown: false }} />

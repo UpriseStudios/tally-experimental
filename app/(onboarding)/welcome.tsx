@@ -1,14 +1,13 @@
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import PagerView from 'react-native-pager-view';
-import { Feather } from '@expo/vector-icons';
-import { BarChart2, Zap, Shield, Eye } from 'lucide-react-native';
+import { BarChart2, Shield, Eye } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { theme } from '@/constants/theme';
+import { useTheme } from '@/contexts/ThemeContext';
 
 const OnboardingSlide = ({
   icon,
@@ -20,47 +19,60 @@ const OnboardingSlide = ({
   title: string;
   description: string;
   pageNumber: number;
-}) => (
-  <View style={styles.page}>
-    <View style={styles.iconContainer}>{icon}</View>
-    <Text style={styles.pageTitle}>{title}</Text>
-    <Text style={styles.pageDescription}>{description}</Text>
-    <View style={styles.pagination}>
-      {[1, 2, 3].map((i) => (
-        <View
-          key={i}
-          style={[
-            styles.dot,
-            i === pageNumber ? styles.activeDot : styles.inactiveDot,
-          ]}
-        />
-      ))}
+}) => {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.page}>
+      <View style={[styles.iconContainer, { backgroundColor: theme.colors.charcoal }]}>{icon}</View>
+      <Text style={[styles.pageTitle, { color: theme.colors.text }]}>{title}</Text>
+      <Text style={[styles.pageDescription, { color: theme.colors.textSecondary }]}>{description}</Text>
+      <View style={styles.pagination}>
+        {[1, 2, 3].map((i) => (
+          <View
+            key={i}
+            style={[
+              styles.dot,
+              i === pageNumber ? styles.activeDot : styles.inactiveDot,
+              { 
+                backgroundColor: i === pageNumber 
+                  ? theme.colors.primary 
+                  : theme.colors.darkerGray
+              }
+            ]}
+          />
+        ))}
+      </View>
     </View>
-  </View>
-);
+  )
+};
 
 export default function WelcomeOnboardingScreen() {
   const router = useRouter();
+  const { theme } = useTheme();
+  const [userName, setUserName] = useState('');
 
-  const handleComplete = async () => {
-    try {
-      await AsyncStorage.setItem('hasOnboarded', 'true');
-      router.replace('/(tabs)/(today)');
-    } catch (error) {
-      console.error('Failed to set onboarding status', error);
-      // Still navigate, but show an error if needed
-      router.replace('/(tabs)/(today)');
-    }
+  useEffect(() => {
+    const fetchUserName = async () => {
+      const name = await AsyncStorage.getItem('userName');
+      if (name) {
+        setUserName(name);
+      }
+    };
+    fetchUserName();
+  }, []);
+
+  const handleComplete = () => {
+    router.push('/(onboarding)/name');
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <PagerView style={styles.pager} initialPage={0}>
         <OnboardingSlide
           key="1"
           pageNumber={1}
           icon={<BarChart2 size={48} color={theme.colors.primary} />}
-          title="Welcome to Tally"
+          title={userName ? `Welcome, ${userName}` : "Welcome to Tally"}
           description="The private, on-device AI that helps you understand your spending and build financial clarity."
         />
         <OnboardingSlide
@@ -79,8 +91,8 @@ export default function WelcomeOnboardingScreen() {
         />
       </PagerView>
       <View style={styles.buttonContainer}>
-        <Pressable style={styles.button} onPress={handleComplete}>
-          <Text style={styles.buttonText}>Get Started</Text>
+        <Pressable style={[styles.button, { backgroundColor: theme.colors.primary }]} onPress={handleComplete}>
+          <Text style={[styles.buttonText, { color: theme.colors.background }]}>Get Started</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -90,7 +102,6 @@ export default function WelcomeOnboardingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
   },
   pager: {
     flex: 1,
@@ -99,25 +110,23 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: theme.spacing.lg,
+    padding: 24,
   },
   iconContainer: {
-    marginBottom: theme.spacing.xl,
+    marginBottom: 32,
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: theme.colors.charcoal,
     justifyContent: 'center',
     alignItems: 'center',
   },
   pageTitle: {
-    ...theme.typography.h1,
+    fontSize: 32,
+    fontWeight: '800',
     textAlign: 'center',
-    marginBottom: theme.spacing.md,
+    marginBottom: 16,
   },
   pageDescription: {
-    ...theme.typography.body,
-    color: theme.colors.textSecondary,
     textAlign: 'center',
     fontSize: 18,
     lineHeight: 25,
@@ -134,25 +143,19 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     marginHorizontal: 4,
   },
-  activeDot: {
-    backgroundColor: theme.colors.primary,
-  },
-  inactiveDot: {
-    backgroundColor: theme.colors.darkGray,
-  },
+  activeDot: {},
+  inactiveDot: {},
   buttonContainer: {
-    padding: theme.spacing.lg,
-    paddingBottom: theme.spacing.xl,
+    padding: 24,
+    paddingBottom: 32,
   },
   button: {
-    backgroundColor: theme.colors.primary,
-    padding: theme.spacing.md,
-    borderRadius: theme.radii.lg,
+    padding: 16,
+    borderRadius: 20,
     alignItems: 'center',
   },
   buttonText: {
-    ...theme.typography.h3,
-    color: theme.colors.background,
     fontSize: 18,
+    fontWeight: '600',
   },
 });
