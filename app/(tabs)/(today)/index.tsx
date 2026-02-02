@@ -18,7 +18,7 @@ import {
 } from 'lucide-react-native';
 
 // --- Tally Data Layer & Services ---
-import { DbTransaction, getTransactions, addTransaction, addMoodCheckin } from '@/db';
+import { getTransactions, addTransaction, addMoodCheckin, Transaction as DbTransaction } from '@/db';
 import { generateForesights } from '@/services/foresights';
 import { calculateDailySpendingLimit, getNextPayday } from '@/services/financialMetrics';
 import { detectScatteredSpending, ScatteredSpendingPattern } from '@/services/intelligenceEngine';
@@ -41,15 +41,11 @@ import TransactionCard from '@/components/TransactionCard';
 // --- Contexts & Utils ---
 import { useEntitlements } from '@/contexts/EntitlementsContext';
 import { useWellness } from '@/contexts/WellnessContext';
-import { theme } from '@/constants/theme'; // New Theme Import
+import { useConnectedAccounts } from '@/contexts/ConnectedAccountsContext';
+import { theme } from '@/constants/theme';
 import { getTimeOfDayGreeting, formatRelativeDate } from '@/utils/date';
 import { formatCurrencyCompact } from '@/utils/currency';
 import { Transaction, MoodLevel, Foresight } from '@/types';
-import {
-  getCashFlowEvents, getSafeToSpend, getSubscriptionAuditItems,
-  getTodayTotal, getUpcomingRecurringTotal, getWeeklyTotal,
-  mockAccounts, mockRecurringCharges,
-} from '@/mocks/transactions';
 
 const AnimatedView = Animated.createAnimatedComponent(View);
 
@@ -57,12 +53,12 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  // State remains the same
   const [isLoading, setIsLoading] = useState(true);
   const [transactions, setTransactions] = useState<DbTransaction[]>([]);
   const [topForesights, setTopForesights] = useState<Foresight[]>([]);
   const { canViewSubscriptionAudit } = useEntitlements();
   const { addMoodEntry } = useWellness();
+  const { accounts } = useConnectedAccounts();
   const [refreshing, setRefreshing] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
   const [showAddExpense, setShowAddExpense] = useState(false);
@@ -70,9 +66,22 @@ export default function TodayScreen() {
   const [showCashFlow, setShowCashFlow] = useState(false);
   const [showSubscriptionAudit, setShowSubscriptionAudit] = useState(false);
 
-  // Data fetching logic remains the same
   const fetchData = useCallback(async () => {
-    // ... (fetch logic is unchanged)
+    setIsLoading(true);
+    try {
+      const dbTransactions = await getTransactions();
+      setTransactions(dbTransactions);
+
+      if (dbTransactions.length > 0) {
+        const generatedForesights = generateForesights(dbTransactions, canViewSubscriptionAudit);
+        setTopForesights(generatedForesights.slice(0, 3));
+      }
+    } catch (error) {
+      Alert.alert("Error", "Failed to fetch your financial data. Please try again.");
+      console.error(error);
+    } finally {
+      setIsLoading(false);
+    }
   }, [canViewSubscriptionAudit]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
@@ -84,21 +93,31 @@ export default function TodayScreen() {
     setRefreshing(false);
   }, [fetchData]);
 
-  // Financial calculations remain the same
-  const balance = mockAccounts?.[0]?.balance ?? 1847.32;
-  const todayTotal = getTodayTotal();
-  const weeklyTotal = getWeeklyTotal();
-  const upcomingTotal = getUpcomingRecurringTotal();
-  const safeToSpend = getSafeToSpend(balance);
-  const cashFlowEvents = getCashFlowEvents();
-  const subscriptions = getSubscriptionAuditItems();
+  const balance = accounts?.[0]?.balance ?? 0;
+  // REMOVED MOCK DATA. These calculations need to be updated with real data.
+  const todayTotal = 0; // sum of today's transactions
+  const weeklyTotal = 0; // sum of week's transactions
+  const upcomingTotal = 0; // sum of upcoming recurring transactions
+  const safeToSpend = 0; // Calculated safe to spend
+  const cashFlowEvents = []; // Real cash flow events
+  const subscriptions = []; // Real subscription data
+  
   const dailySpendLimit = useMemo(() => calculateDailySpendingLimit(balance, getNextPayday()), [balance]);
   const scatteredSpendingPattern = useMemo(() => detectScatteredSpending(transactions), [transactions]);
   const recentTransactions = useMemo(() => transactions.slice(0, 5), [transactions]);
 
-  // Handlers remain the same
-  const handleSaveTransaction = async (transactionData: Omit<DbTransaction, 'id'>, type: 'scan' | 'manual') => { /* ... */ };
-  const handleSaveMood = async (mood: MoodLevel, note?: string) => { /* ... */ };
+  const handleSaveTransaction = async (transactionData: Omit<DbTransaction, 'id'>, type: 'scan' | 'manual') => { 
+    // This needs to be implemented
+    console.log("Transaction saved", { transactionData, type });
+    setShowScanner(false);
+    setShowAddExpense(false);
+    fetchData(); // Refresh data
+  };
+  const handleSaveMood = async (mood: MoodLevel, note?: string) => { 
+    await addMoodEntry(mood, note);
+    setShowMoodCheckin(false);
+    Alert.alert("Mood Logged", "Your mood has been logged successfully.");
+  };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -107,18 +126,16 @@ export default function TodayScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
       >
-        {/* --- Header with New Typography --- */}
         <AnimatedView entering={FadeInDown.duration(500)} style={styles.header}>
           <Text style={styles.greeting}>Good {getTimeOfDayGreeting()}</Text>
           <Text style={styles.date}>{formatRelativeDate(new Date())}</Text>
         </AnimatedView>
 
-        {/* --- Animated Cards --- */}
         {scatteredSpendingPattern.isDetected && (
             <AnimatedView entering={FadeInUp.delay(100).duration(600)}>
                 <SupportNudgeCard
                     title="A Moment to Pause?"
-                    message={`You'''ve made ${scatteredSpendingPattern.transactionCount} small purchases recently. Just a gentle nudge to be mindful of your spending flow.`}
+                    message={`You've made ${scatteredSpendingPattern.transactionCount} small purchases recently. Just a gentle nudge to be mindful of your spending flow.`}
                 />
             </AnimatedView>
         )}
@@ -140,7 +157,6 @@ export default function TodayScreen() {
           </AnimatedView>
         )}
 
-        {/* --- Stats Row with Glassmorphism --- */}
         <AnimatedView entering={FadeInUp.delay(500).duration(600)} style={styles.statsRow}>
            <View style={styles.statCard}><Text style={styles.statLabel}>Spent Today</Text><Text style={styles.statAmount}>{formatCurrencyCompact(todayTotal)}</Text></View>
            <View style={styles.statCard}><Text style={styles.statLabel}>This Week</Text><Text style={styles.statAmount}>{formatCurrencyCompact(weeklyTotal)}</Text></View>
@@ -164,7 +180,6 @@ export default function TodayScreen() {
 
       </ScrollView>
 
-      {/* Modals are unchanged for now */}
       <ReceiptScannerModal visible={showScanner} onClose={() => setShowScanner(false)} onSave={(data) => handleSaveTransaction(data, 'scan')} />
       <AddExpenseModal visible={showAddExpense} onClose={() => setShowAddExpense(false)} onSave={(data) => handleSaveTransaction(data, 'manual')} />
       <MoodCheckinModal visible={showMoodCheckin} onClose={() => setShowMoodCheckin(false)} onSave={handleSaveMood} />
@@ -174,7 +189,6 @@ export default function TodayScreen() {
   );
 }
 
-// --- Styles using the new "Tally Midnight" Theme --- 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   scrollView: { flex: 1 },
@@ -186,7 +200,7 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: 'row', gap: theme.spacing.md, marginVertical: theme.spacing.md },
   statCard: {
     flex: 1,
-    ...theme.cardStyles, // Apply glassmorphism
+    ...theme.cardStyles,
     padding: theme.spacing.md,
   },
   statLabel: { ...theme.typography.label, marginBottom: theme.spacing.sm },

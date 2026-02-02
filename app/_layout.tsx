@@ -3,15 +3,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useRootNavigationState } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
-import { ConnectedAccountsProvider } from "@/contexts/ConnectedAccountsContext";
-import { EntitlementsProvider } from "@/contexts/EntitlementsContext";
-import { WellnessProvider } from "@/contexts/WellnessContext";
+import { useTheme } from "@/contexts/ThemeContext";
+import { AppProvider } from "@/contexts/AppProvider";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { initializeDB } from "@/db";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -20,8 +19,8 @@ const queryClient = new QueryClient();
 function AppLayout() {
   const router = useRouter();
   const navState = useRootNavigationState();
-  const { theme, isDark } = useTheme();
-
+  
+  // This useEffect handles the redirection after the app is initialized
   useEffect(() => {
     if (!navState?.key) return;
 
@@ -34,12 +33,16 @@ function AppLayout() {
       } catch (error) {
         console.error('Failed to check onboarding status', error);
       } finally {
+        // Hide the splash screen once we're done
         SplashScreen.hideAsync();
       }
     };
 
     checkOnboarding();
   }, [navState?.key]);
+
+  // ThemedRoot renders the actual UI, so we can get theme from context here
+  const { theme } = useTheme();
 
   return (
     <Stack
@@ -62,18 +65,35 @@ function AppLayout() {
 }
 
 export default function RootLayout() {
+  const [appIsReady, setAppIsReady] = useState(false);
+
+  useEffect(() => {
+    async function prepare() {
+      try {
+        // Initialize the database and run migrations
+        await initializeDB();
+      } catch (e) {
+        console.error("Fatal error during app initialization:", e);
+        // In a real app, you might want to render a permanent error screen
+      } finally {
+        // Tell the application to render
+        setAppIsReady(true);
+      }
+    }
+
+    prepare();
+  }, []);
+
+  if (!appIsReady) {
+    return null; // Keep showing the native splash screen
+  }
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <EntitlementsProvider>
-            <ConnectedAccountsProvider>
-              <WellnessProvider>
-                <ThemedRoot />
-              </WellnessProvider>
-            </ConnectedAccountsProvider>
-          </EntitlementsProvider>
-        </ThemeProvider>
+        <AppProvider>
+          <ThemedRoot />
+        </AppProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );
@@ -86,5 +106,5 @@ function ThemedRoot() {
       <StatusBar style={isDark ? "light" : "dark"} />
       <AppLayout />
     </GestureHandlerRootView>
-  )
+  );
 }

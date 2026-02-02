@@ -1,176 +1,127 @@
 
 import * as SQLite from 'expo-sqlite';
+import { runMigrations } from './migrationRunner';
+import { MoodCheckin, PaydayPlan, Transaction } from '@/types';
 
-// Define interfaces for our data structures for type safety
-export interface Transaction {
-  id: string;
-  accountId: string;
-  amount: number;
-  date: string;
-  name: string;
-  category?: string;
-  isRecurring?: boolean;
-}
+// --- Database Initialization ---
 
-export interface Account {
-  id: string;
-  name: string;
-  mask?: string;
-  type?: string;
-  balance?: number;
-}
-
-export interface MoodCheckin {
-  id?: number;
-  mood: number;
-  note?: string;
-  date: string;
-}
-
-
-// Open a database, creating the file if it doesn't exist
 const db = SQLite.openDatabase('tally.db');
 
-/**
- * A promise-based wrapper for database transactions to simplify async operations.
- */
-const executeSqlAsync = (
-  tx: SQLite.SQLTransaction,
+export const initializeDB = async (): Promise<void> => {
+  try {
+    await runMigrations();
+    console.log("Database initialized and migrations are up to date.");
+  } catch (error) {
+    console.error("Failed to initialize database:", error);
+    throw error;
+  }
+};
+
+// --- Data Access Functions (Repository Pattern) ---
+
+const executeSql = (
+  tx: SQLite.SQLTransactionAsync,
   sql: string,
   params: any[] = []
-): Promise<SQLite.SQLResultSet> => {
-  return new Promise((resolve, reject) => {
-    tx.executeSql(
-      sql,
-      params,
-      (_, resultSet) => resolve(resultSet),
-      (_, error) => {
-        reject(error);
-        return false; // Stop the transaction
-      }
-    );
-  });
+) => {
+  return tx.executeSqlAsync(sql, params);
 };
 
-
-export const initializeDB = () => {
-  db.transaction(tx => {
-    // Transactions Table
-    tx.executeSql(
-      `CREATE TABLE IF NOT EXISTS transactions (
-        id TEXT PRIMARY KEY NOT NULL,
-        accountId TEXT NOT NULL,
-        amount REAL NOT NULL,
-        date TEXT NOT NULL,
-        name TEXT NOT NULL,
-        category TEXT,
-        isRecurring BOOLEAN DEFAULT 0,
-        FOREIGN KEY (accountId) REFERENCES accounts(id)
-      );`
-    );
-    // Accounts Table
-    tx.executeSql(
-      `CREATE TABLE IF NOT EXISTS accounts (
-        id TEXT PRIMARY KEY NOT NULL,
-        name TEXT NOT NULL,
-        mask TEXT,
-        type TEXT,
-        balance REAL
-      );`
-    );
-    // Categories Table
-    tx.executeSql(
-      `CREATE TABLE IF NOT EXISTS categories (
-        id TEXT PRIMARY KEY NOT NULL,
-        name TEXT NOT NULL,
-        color TEXT
-      );`
-    );
-    // Mood Check-ins Table
-    tx.executeSql(
-      `CREATE TABLE IF NOT EXISTS mood_checkins (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        mood INTEGER NOT NULL, -- 1-5 scale
-        note TEXT,
-        date TEXT NOT NULL
-      );`
-    );
-    // Settings Table
-    tx.executeSql(
-      `CREATE TABLE IF NOT EXISTS settings (
-        key TEXT PRIMARY KEY NOT NULL,
-        value TEXT NOT NULL
-      );`
-    );
-    // Seed default settings
-    tx.executeSql('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?);', ['isLearningEnabled', 'true']);
-
-    console.log("Database initialized successfully with full schema.");
-  }, (error) => {
-    console.error("Database initialization failed: ", error);
-  });
-};
-
-// --- Data Access Functions ---
-
+// -- Transactions --
 export const getTransactions = async (): Promise<Transaction[]> => {
-  return new Promise((resolve, reject) => {
-    db.transaction(async tx => {
-      try {
-        const rs = await executeSqlAsync(tx, 'SELECT * FROM transactions ORDER BY date DESC;');
-        resolve(rs.rows._array);
-      } catch (error) {
-        reject(error);
-      }
-    });
+  let transactions: Transaction[] = [];
+  await db.readTransactionAsync(async (tx) => {
+    const rs = await executeSql(tx, 'SELECT * FROM transactions ORDER BY date DESC;');
+    transactions = rs.rows as Transaction[];
   });
+  return transactions;
 };
 
 export const addTransaction = async (txData: Transaction): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    db.transaction(async tx => {
-      try {
-        await executeSqlAsync(
-          tx,
-          'INSERT INTO transactions (id, accountId, amount, date, name, category, isRecurring) VALUES (?, ?, ?, ?, ?, ?, ?);',
-          [txData.id, txData.accountId, txData.amount, txData.date, txData.name, txData.category, txData.isRecurring ? 1 : 0]
-        );
-        resolve();
-      } catch (error) {
-        reject(error);
-      }
-    });
+  await db.transactionAsync(async (tx) => {
+    await executeSql(
+      tx,
+      'INSERT INTO transactions (id, accountId, amount, date, name, category, isRecurring) VALUES (?, ?, ?, ?, ?, ?, ?);',
+      [txData.id, txData.accountId, txData.amount, txData.date, txData.name, txData.category, txData.isRecurring ? 1 : 0]
+    );
   });
 };
 
-export const addMoodCheckin = async (mood: number, note?: string): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    const date = new Date().toISOString();
-    db.transaction(async tx => {
-      try {
-        await executeSqlAsync(
-          tx,
-          'INSERT INTO mood_checkins (mood, note, date) VALUES (?, ?, ?);',
-          [mood, note, date]
-        );
-        resolve();
-      } catch (error) {
-        reject(error);
-      }
-    });
+// -- Mood Check-ins --
+export const addMoodCheckin = async (mood: number, note?: string): Promise<MoodCheckin> => {
+  const date = new Date().toISOString();
+  let insertedId: number | undefined;
+  await db.transactionAsync(async (tx) => {
+    const result = await executeSql(
+      tx,
+      'INSERT INTO mood_checkins (mood, note, date) VALUES (?, ?, ?);',
+      [mood, note, date]
+    );
+    insertedId = result.insertId;
   });
+  return { id: insertedId, mood, note, date };
 };
 
 export const getMoodCheckins = async (): Promise<MoodCheckin[]> => {
-  return new Promise((resolve, reject) => {
-    db.transaction(async tx => {
-      try {
-        const rs = await executeSqlAsync(tx, 'SELECT * FROM mood_checkins ORDER BY date DESC;');
-        resolve(rs.rows._array);
-      } catch (error) {
-        reject(error);
-      }
-    });
+  let moodCheckins: MoodCheckin[] = [];
+  await db.readTransactionAsync(async (tx) => {
+    const rs = await executeSql(tx, 'SELECT * FROM mood_checkins ORDER BY date DESC;');
+    moodCheckins = rs.rows as MoodCheckin[];
+  });
+  return moodCheckins;
+};
+
+// -- Payday Plans --
+export const addPaydayPlan = async (plan: Omit<PaydayPlan, 'id'>): Promise<PaydayPlan> => {
+  const newPlan: PaydayPlan = {
+    id: `payday_${Date.now()}`,
+    ...plan,
+    priorities: plan.priorities.map((p, i) => ({ ...p, id: `priority_${Date.now()}_${i}` }))
+  }
+
+  await db.transactionAsync(async (tx) => {
+    await executeSql(
+      tx,
+      'INSERT INTO payday_plans (id, date, incomeAmount, priorities) VALUES (?, ?, ?, ?);',
+      [newPlan.id, newPlan.date, newPlan.incomeAmount, JSON.stringify(newPlan.priorities)]
+    );
+  });
+  return newPlan;
+};
+
+export const getPaydayPlans = async (): Promise<PaydayPlan[]> => {
+  let plans: PaydayPlan[] = [];
+  await db.readTransactionAsync(async (tx) => {
+    const rs = await executeSql(tx, 'SELECT * FROM payday_plans ORDER BY date DESC;');
+    // Manually parse the JSON from the priorities column
+    plans = rs.rows.map((row: any) => ({
+      ...row,
+      priorities: JSON.parse(row.priorities),
+    }));
+  });
+  return plans;
+};
+
+
+// -- Settings --
+export const getSetting = async (key: string): Promise<string | null> => {
+  let value: string | null = null;
+  await db.readTransactionAsync(async (tx) => {
+    const rs = await executeSql(tx, 'SELECT value FROM settings WHERE key = ?;', [key]);
+    if (rs.rows.length > 0) {
+      value = rs.rows[0].value;
+    }
+  });
+  return value;
+};
+
+export const saveSetting = async (key: string, value: string): Promise<void> => {
+  await db.transactionAsync(async (tx) => {
+    await executeSql(
+      tx,
+      'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?);',
+      [key, value]
+    );
   });
 };
 

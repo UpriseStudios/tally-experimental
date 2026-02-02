@@ -1,75 +1,110 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import createContextHook from '@nkzw/create-context-hook';
-import { MoodEntry, MoodLevel, PaydayPlan, PaydayPriority } from '@/types';
 
-const MOOD_ENTRIES_KEY = 'moodEntries';
-const PAYDAY_PLANS_KEY = 'paydayPlans';
-const LAST_CHECKIN_KEY = 'lastMoodCheckin';
-const BILL_REMINDERS_KEY = 'billRemindersEnabled';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import createContextHook from '@nkzw/create-context-hook';
+import { MoodCheckin, PaydayPlan, PaydayPriority } from '@/types';
+import {
+  addMoodCheckin as dbAddMoodCheckin,
+  getMoodCheckins as dbGetMoodCheckins,
+  addPaydayPlan as dbAddPaydayPlan,
+  getPaydayPlans as dbGetPaydayPlans,
+  getSetting as dbGetSetting,
+  saveSetting as dbSaveSetting,
+} from '@/db';
+
+// --- Constants for Database Settings --- 
+const LAST_CHECKIN_KEY = 'lastMoodCheckinDate';
 const PAYDAY_PROMPT_SHOWN_KEY = 'paydayPromptShownDate';
+const BILL_REMINDERS_KEY = 'billRemindersEnabled';
 
 export const [WellnessProvider, useWellness] = createContextHook(() => {
-  const [moodEntries, setMoodEntries] = useState<MoodEntry[]>([]);
+  // State is now for UI and caching, not the source of truth.
+  const [moodCheckins, setMoodCheckins] = useState<MoodCheckin[]>([]);
   const [paydayPlans, setPaydayPlans] = useState<PaydayPlan[]>([]);
   const [billRemindersEnabled, setBillRemindersEnabled] = useState(false);
   const [lastCheckinDate, setLastCheckinDate] = useState<string | null>(null);
   const [lastPaydayPromptDate, setLastPaydayPromptDate] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Load all data from the database on initial mount.
   useEffect(() => {
-    loadData();
+    loadAllData();
   }, []);
 
-  const loadData = async () => {
+  const loadAllData = async () => {
+    setIsLoading(true);
     try {
       const [moods, plans, reminders, checkin, paydayPrompt] = await Promise.all([
-        AsyncStorage.getItem(MOOD_ENTRIES_KEY),
-        AsyncStorage.getItem(PAYDAY_PLANS_KEY),
-        AsyncStorage.getItem(BILL_REMINDERS_KEY),
-        AsyncStorage.getItem(LAST_CHECKIN_KEY),
-        AsyncStorage.getItem(PAYDAY_PROMPT_SHOWN_KEY),
+        dbGetMoodCheckins(),
+        dbGetPaydayPlans(),
+        dbGetSetting(BILL_REMINDERS_KEY),
+        dbGetSetting(LAST_CHECKIN_KEY),
+        dbGetSetting(PAYDAY_PROMPT_SHOWN_KEY),
       ]);
 
-      if (moods) setMoodEntries(JSON.parse(moods));
-      if (plans) setPaydayPlans(JSON.parse(plans));
-      if (reminders) setBillRemindersEnabled(JSON.parse(reminders));
-      if (checkin) setLastCheckinDate(checkin);
-      if (paydayPrompt) setLastPaydayPromptDate(paydayPrompt);
+      setMoodCheckins(moods);
+      setPaydayPlans(plans);
+      setBillRemindersEnabled(reminders === 'true');
+      setLastCheckinDate(checkin);
+      setLastPaydayPromptDate(paydayPrompt);
+
     } catch (error) {
-      console.log('WellnessContext load error:', error);
+      console.error('Failed to load wellness data from database:', error);
+      // Handle error appropriately, maybe show an error message to the user
     } finally {
       setIsLoading(false);
     }
   };
 
-  const addMoodEntry = useCallback(async (mood: MoodLevel, note?: string) => {
-    const entry: MoodEntry = {
-      id: `mood_${Date.now()}`,
-      mood,
-      date: new Date().toISOString(),
-      note,
-    };
-
-    const updated = [entry, ...moodEntries].slice(0, 365);
-    setMoodEntries(updated);
-    setLastCheckinDate(new Date().toISOString().split('T')[0]);
-
+  const addMoodEntry = useCallback(async (mood: number, note?: string) => {
     try {
-      await AsyncStorage.setItem(MOOD_ENTRIES_KEY, JSON.stringify(updated));
-      await AsyncStorage.setItem(LAST_CHECKIN_KEY, new Date().toISOString().split('T')[0]);
+      const newCheckin = await dbAddMoodCheckin(mood, note);
+      setMoodCheckins(prev => [newCheckin, ...prev]);
+
+      const today = new Date().toISOString().split('T')[0];
+      setLastCheckinDate(today);
+      await dbSaveSetting(LAST_CHECKIN_KEY, today);
+
+      return newCheckin;
     } catch (error) {
-      console.log('Save mood error:', error);
+      console.error("Failed to save mood entry:", error);
+      throw error; // Re-throw for UI to handle
     }
+  }, []);
 
-    return entry;
-  }, [moodEntries]);
+  const savePaydayPlan = useCallback(async (incomeAmount: number, priorities: Omit<PaydayPriority, 'id' | 'completed'>[]) => {
+    try {
+      const planData: Omit<PaydayPlan, 'id'> = {
+        date: new Date().toISOString(),
+        incomeAmount,
+        priorities,
+      };
+      const newPlan = await dbAddPaydayPlan(planData);
+      setPaydayPlans(prev => [newPlan, ...prev]);
 
-  const getMoodTrend = useCallback((days: number = 30) => {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - days);
+      const today = new Date().toISOString().split('T')[0];
+      setLastPaydayPromptDate(today);
+      await dbSaveSetting(PAYDAY_PROMPT_SHOWN_KEY, today);
 
-    const recentMoods = moodEntries.filter(e => new Date(e.date) >= cutoff);
+      return newPlan;
+    } catch (error) {
+      console.error("Failed to save payday plan:", error);
+      throw error;
+    }
+  }, []);
+
+  const toggleBillReminders = useCallback(async (enabled: boolean) => {
+    try {
+      await dbSaveSetting(BILL_REMINDERS_KEY, String(enabled));
+      setBillRemindersEnabled(enabled);
+    } catch (error) {
+      console.error("Failed to save bill reminder setting:", error);
+      throw error;
+    }
+  }, []);
+
+  const getMoodTrend = useMemo(() => {
+    // This is now derived from the state, which is a cache of the DB.
+    const recentMoods = moodCheckins.slice(0, 30); // Assuming check-ins are sorted by date desc
     if (recentMoods.length === 0) return null;
 
     const average = recentMoods.reduce((sum, e) => sum + e.mood, 0) / recentMoods.length;
@@ -78,59 +113,24 @@ export const [WellnessProvider, useWellness] = createContextHook(() => {
       count: recentMoods.length,
       entries: recentMoods,
     };
-  }, [moodEntries]);
+  }, [moodCheckins]);
 
   const shouldShowCheckin = useCallback(() => {
+    if (isLoading) return false; // Don't show while loading
     if (!lastCheckinDate) return true;
     const today = new Date().toISOString().split('T')[0];
     return lastCheckinDate !== today;
-  }, [lastCheckinDate]);
-
-  const savePaydayPlan = useCallback(async (incomeAmount: number, priorities: Omit<PaydayPriority, 'id' | 'completed'>[]) => {
-    const plan: PaydayPlan = {
-      id: `payday_${Date.now()}`,
-      date: new Date().toISOString(),
-      incomeAmount,
-      priorities: priorities.map((p, i) => ({
-        ...p,
-        id: `priority_${Date.now()}_${i}`,
-        completed: false,
-      })),
-    };
-
-    const updated = [plan, ...paydayPlans].slice(0, 24);
-    setPaydayPlans(updated);
-    setLastPaydayPromptDate(new Date().toISOString().split('T')[0]);
-
-    try {
-      await AsyncStorage.setItem(PAYDAY_PLANS_KEY, JSON.stringify(updated));
-      await AsyncStorage.setItem(PAYDAY_PROMPT_SHOWN_KEY, new Date().toISOString().split('T')[0]);
-    } catch (error) {
-      console.log('Save payday plan error:', error);
-    }
-
-    return plan;
-  }, [paydayPlans]);
+  }, [lastCheckinDate, isLoading]);
 
   const shouldShowPaydayPrompt = useCallback((hasRecentIncome: boolean) => {
-    if (!hasRecentIncome) return false;
+    if (isLoading || !hasRecentIncome) return false;
     if (!lastPaydayPromptDate) return true;
-    
     const today = new Date().toISOString().split('T')[0];
     return lastPaydayPromptDate !== today;
-  }, [lastPaydayPromptDate]);
-
-  const toggleBillReminders = useCallback(async (enabled: boolean) => {
-    setBillRemindersEnabled(enabled);
-    try {
-      await AsyncStorage.setItem(BILL_REMINDERS_KEY, JSON.stringify(enabled));
-    } catch (error) {
-      console.log('Save bill reminders error:', error);
-    }
-  }, []);
+  }, [lastPaydayPromptDate, isLoading]);
 
   return {
-    moodEntries,
+    moodEntries: moodCheckins, // Keep original name for compatibility
     paydayPlans,
     billRemindersEnabled,
     isLoading,
@@ -141,5 +141,6 @@ export const [WellnessProvider, useWellness] = createContextHook(() => {
     shouldShowPaydayPrompt,
     toggleBillReminders,
     lastCheckinDate,
+    reload: loadAllData, // Expose a reload function
   };
 });
