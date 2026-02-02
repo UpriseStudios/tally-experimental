@@ -3,9 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
-    "start": "bunx rork start -p io1ral2uhf9pitrbl6pym --tunnel",
-    "start-web": "bunx rork start -p io1ral2uhf9pitrbl6pym --web --tunnel",
-    "start-web-dev": "DEBUG=expo* bunx rork start -p io1ral2uhf9pitrbl6pym --web --tunnel",
+    "start": "expo start",
     "lint": "expo lint",
     "test": "jest",
     "test:watch": "jest --watch",
@@ -18,7 +16,6 @@
     "@expo/vector-icons": "^15.0.3",
     "@nkzw/create-context-hook": "^1.1.0",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "@rork-ai/toolkit-sdk": "^0.2.51",
     "@stablelib/base64": "^2.0.1",
     "@stablelib/utf8": "^2.0.1",
     "@stardazed/streams-text-encoding": "^1.0.2",
