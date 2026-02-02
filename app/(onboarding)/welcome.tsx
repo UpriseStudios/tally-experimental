@@ -73,7 +73,7 @@ export default function WelcomeOnboardingScreen() {
           pageNumber={1}
           icon={<BarChart2 size={48} color={theme.colors.primary} />}
           title={userName ? `Welcome, ${userName}` : "Welcome to Tally"}
-          description="The private, on-device AI that helps you understand your spending and build financial clarity."
+          description="The private, on-device AI that helps you understand the connection between your spending, your mood, and your mental well-being, empowering you to build financial clarity."
         />
         <OnboardingSlide
           key="2"
