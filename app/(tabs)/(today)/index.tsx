@@ -20,8 +20,8 @@ import {
 // --- Tally Data Layer & Services ---
 import { getTransactions, addTransaction, addMoodCheckin, Transaction as DbTransaction } from '@/db';
 import { generateForesights } from '@/services/foresights';
-import { calculateDailySpendingLimit, getNextPayday } from '@/services/financialMetrics';
-import { detectScatteredSpending, ScatteredSpendingPattern } from '@/services/intelligenceEngine';
+import { calculateDailySpendingLimit, getNextPayday, calculateSafeToSpend, getCashFlowEvents, analyzeSubscriptions } from '@/services/financialMetrics';
+import { detectScatteredSpending } from '@/services/intelligenceEngine';
 
 // --- UI Components ---
 import SkeletonLoader from '@/components/SkeletonLoader';
@@ -94,25 +94,45 @@ export default function TodayScreen() {
   }, [fetchData]);
 
   const balance = accounts?.[0]?.balance ?? 0;
-  // REMOVED MOCK DATA. These calculations need to be updated with real data.
-  const todayTotal = 0; // sum of today's transactions
-  const weeklyTotal = 0; // sum of week's transactions
-  const upcomingTotal = 0; // sum of upcoming recurring transactions
-  const safeToSpend = 0; // Calculated safe to spend
-  const cashFlowEvents = []; // Real cash flow events
-  const subscriptions = []; // Real subscription data
+  
+  const { todayTotal, weeklyTotal, upcomingTotal, safeToSpend, cashFlowEvents, subscriptions } = useMemo(() => {
+    const today = new Date();
+    const startOfWeek = new Date(today);
+    startOfWeek.setDate(today.getDate() - today.getDay());
+
+    const todayTx = transactions.filter(t => new Date(t.date) >= today);
+    const weekTx = transactions.filter(t => new Date(t.date) >= startOfWeek);
+
+    const todayTotal = todayTx.reduce((sum, t) => sum + t.amount, 0);
+    const weeklyTotal = weekTx.reduce((sum, t) => sum + t.amount, 0);
+
+    const recurring = transactions.filter(t => t.recurring);
+    const upcomingTotal = recurring.reduce((sum, t) => sum + t.amount, 0);
+
+    const safeToSpend = calculateSafeToSpend(balance, upcomingTotal);
+    const cashFlowEvents = getCashFlowEvents(transactions, balance);
+    const subscriptions = analyzeSubscriptions(transactions);
+
+    return { todayTotal, weeklyTotal, upcomingTotal, safeToSpend, cashFlowEvents, subscriptions };
+  }, [transactions, balance]);
   
   const dailySpendLimit = useMemo(() => calculateDailySpendingLimit(balance, getNextPayday()), [balance]);
   const scatteredSpendingPattern = useMemo(() => detectScatteredSpending(transactions), [transactions]);
   const recentTransactions = useMemo(() => transactions.slice(0, 5), [transactions]);
 
   const handleSaveTransaction = async (transactionData: Omit<DbTransaction, 'id'>, type: 'scan' | 'manual') => { 
-    // This needs to be implemented
-    console.log("Transaction saved", { transactionData, type });
-    setShowScanner(false);
-    setShowAddExpense(false);
-    fetchData(); // Refresh data
+    try {
+      await addTransaction(transactionData);
+      setShowScanner(false);
+      setShowAddExpense(false);
+      fetchData(); // Refresh data
+      Alert.alert('Success', `Transaction added successfully from ${type}.`);
+    } catch (error) {
+      console.error('Error saving transaction', error);
+      Alert.alert('Error', 'Could not save the transaction.');
+    }
   };
+
   const handleSaveMood = async (mood: MoodLevel, note?: string) => { 
     await addMoodEntry(mood, note);
     setShowMoodCheckin(false);
