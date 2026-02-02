@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, Lightbulb, List, Settings } from 'lucide-react-native';
+import { Home, Lightbulb, List, Settings, Target } from 'lucide-react-native';
 import colors from '@/constants/colors';
 
 export default function TabLayout() {
@@ -37,6 +37,13 @@ export default function TabLayout() {
           tabBarIcon: ({ color, size }) => <Lightbulb size={size} color={color} />,
         }}
       />
+        <Tabs.Screen
+            name="goals"
+            options={{
+                title: 'Goals',
+                tabBarIcon: ({ color, size }) => <Target size={size} color={color} />,
+            }}
+        />
       <Tabs.Screen
         name="transactions"
         options={{

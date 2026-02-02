@@ -1,4 +1,3 @@
-
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useRootNavigationState } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -11,6 +10,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { AppProvider } from "@/contexts/AppProvider";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { initializeDB } from "@/db";
+import { BudgetGoalsProvider } from "@/contexts/BudgetGoalsContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -60,6 +60,7 @@ function AppLayout() {
       <Stack.Screen name="bank-connection" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen name="bank-sync" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen name="annual-wrapped" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade' }} />
+      <Stack.Screen name="add-goal" options={{ presentation: 'modal', title: 'Add Goal' }} />
     </Stack>
   );
 }
@@ -74,9 +75,7 @@ export default function RootLayout() {
         await initializeDB();
       } catch (e) {
         console.error("Fatal error during app initialization:", e);
-        // In a real app, you might want to render a permanent error screen
       } finally {
-        // Tell the application to render
         setAppIsReady(true);
       }
     }
@@ -92,7 +91,9 @@ export default function RootLayout() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <AppProvider>
-          <ThemedRoot />
+          <BudgetGoalsProvider>
+            <ThemedRoot />
+          </BudgetGoalsProvider>
         </AppProvider>
       </QueryClientProvider>
     </ErrorBoundary>
